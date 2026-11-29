@@ -8,7 +8,7 @@
  * el descuento aplicado, y create_order / coupon_quote cobran ese número.
  * Este archivo repite la MISMA regla para:
  *   - saber si está vigente y cuándo cambia (caché de la tienda);
- *   - la etiqueta "-20% · BLACK FRIDAY";
+ *   - la etiqueta "-20% BLACK FRIDAY";
  *   - la vista previa en local (DISCOUNT_PREVIEW) y los tests.
  *
  * Regla:
@@ -106,9 +106,13 @@ export function withGlobalDiscount(
   return { finalPrice: offer, source: offer < p.price ? "product" : null };
 }
 
-/** "-20% OFF", o "-20% · BLACK FRIDAY" con etiqueta. */
-export function percentOffLabel(percent: number, label?: string | null): string {
-  return label ? `-${percent}% · ${label}` : `-${percent}% OFF`;
+/**
+ * "-20% OFF", o "-20% BLACK FRIDAY" con etiqueta. short = la versión corta
+ * del recuadro en la tarjeta del celular: "-20%" (con o sin etiqueta).
+ */
+export function percentOffLabel(percent: number, label?: string | null, short = false): string {
+  if (short) return `-${percent}%`;
+  return label ? `-${percent}% ${label}` : `-${percent}% OFF`;
 }
 
 /**

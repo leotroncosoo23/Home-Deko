@@ -127,13 +127,7 @@ export function ProductPurchase({
             prices={prices}
             pricing={pricing}
             from={!variant && product.hasPriceRange}
-            badge={
-              <span className="self-center rounded-full bg-brand px-3 py-1 text-sm font-bold tracking-tight whitespace-nowrap text-white shadow-sm">
-                {percent !== null && percent > 0
-                  ? percentOffLabel(percent, variant?.discountLabel)
-                  : discountLabel(product)}
-              </span>
-            }
+            tag={percent !== null && percent > 0 ? percentOffLabel(percent, variant?.discountLabel) : discountLabel(product)}
           />
           {nationalTaxPercent !== null && (
             <p className="text-sm text-muted-foreground tabular-nums">

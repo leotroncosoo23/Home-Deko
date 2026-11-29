@@ -28,10 +28,10 @@ export const HOME_IMAGE_SIZES = "(min-width: 1440px) 320px, (min-width: 768px) 2
  * foto grande cuadrada, nombre (hasta 2 líneas), precio y botón rápido.
  *
  *   - Precio: <PriceBlock variant="card"> (price-block.tsx): contado grande
- *     (rojo si hay oferta, con el precio sin oferta tachado al lado) y, chico
- *     y gris, "Precio de lista $ …" y (con cuotas) "Hasta N cuotas sin interés de $ …".
+ *     y siempre rojo; con oferta, el recuadro "-10% OFF" al lado ("-10%" en
+ *     el celular) y el precio sin oferta tachado debajo. Después, chico y
+ *     gris, "Precio de lista $ …" y (con cuotas) "Hasta N cuotas sin interés de $ …".
  *   - Espaciado compacto: nombre → precio 4 px, precio → lista 2 px, lista → botón 8–10 px.
- *   - Con descuento vigente: etiqueta "-10% OFF" (o "Hasta -20% OFF") sobre la foto.
  *   - Quedan 1 o 2 unidades en total: "¡Últimas unidades!" (nunca junto a "Sin stock").
  *   - Con variantes de distinto precio: "Desde $ …".
  *   - Sin stock: etiqueta "Sin stock", la foto un poco apagada y sin botón.
@@ -122,7 +122,14 @@ export function ProductCard({
       {/* -mt-2 sobre el gap-3 del article: 4 px entre el nombre y el precio.
           gap-2 / md:gap-2.5: 8–10 px entre la línea de lista y el botón. */}
       <div className="-mt-2 flex flex-1 flex-col gap-2 px-0.5 md:gap-2.5">
-        <PriceBlock variant="card" prices={prices} pricing={pricing} from={p.hasPriceRange} />
+        <PriceBlock
+          variant="card"
+          prices={prices}
+          pricing={pricing}
+          from={p.hasPriceRange}
+          tag={discountLabel(p)}
+          tagShort={discountLabel(p, true)}
+        />
         {/* mt-auto: en una misma fila, los botones quedan alineados abajo */}
         {quick && (
           <div className="mt-auto">
@@ -135,28 +142,16 @@ export function ProductCard({
 }
 
 /**
- * Etiquetas sobre la foto: "Borrador", "-10% OFF", "Sin stock" o "¡Últimas
- * unidades!". Las comparten la tarjeta y la página del producto.
+ * Etiquetas sobre la foto: "Borrador", "Sin stock" o "¡Últimas unidades!".
+ * Las comparten la tarjeta y la página del producto. El descuento ya no va
+ * acá: va en un recuadro junto al precio (<PriceBlock>).
  */
 export function ProductBadges({ product: p }: { product: StoreProduct }) {
-  const discount = p.discountActive && p.finalPrice < p.price;
   return (
     <div className="flex flex-col items-start gap-1.5">
       {p.isDraft && (
         <span className="rounded-full bg-foreground/80 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">
           Borrador
-        </span>
-      )}
-      {discount && (
-        // Con la etiqueta del descuento general ("-20% · BLACK FRIDAY"), un poco más
-        // chica y en un solo renglón: en la tarjeta angosta del celular se partía.
-        <span
-          className={cn(
-            "max-w-full truncate rounded-full bg-brand font-bold tracking-tight whitespace-nowrap text-white shadow-sm tabular-nums",
-            p.discountLabel ? "px-2.5 py-1 text-[11px] md:text-[13px]" : "px-3 py-1 text-[13px] md:text-sm",
-          )}
-        >
-          {discountLabel(p)}
         </span>
       )}
       {!p.inStock ? (
@@ -176,17 +171,18 @@ export function ProductBadges({ product: p }: { product: StoreProduct }) {
 }
 
 /**
- * Etiqueta del descuento: "-10% OFF", o "Hasta -20% OFF" si las variantes
- * ahorran distinto (descuento de monto fijo con precios distintos). Con el
- * descuento general con etiqueta: "-20% · BLACK FRIDAY". Si el porcentaje
- * redondea a 0, queda "Oferta".
+ * Texto del recuadro del descuento: "-10% OFF", o "Hasta -20% OFF" si las
+ * variantes ahorran distinto (descuento de monto fijo con precios distintos).
+ * Con el descuento general con etiqueta: "-20% BLACK FRIDAY". Si el
+ * porcentaje redondea a 0, queda "Oferta". short (tarjeta en el celular):
+ * "-10%" / "Hasta -20%".
  */
-export function discountLabel(p: StoreProduct): string {
+export function discountLabel(p: StoreProduct, short = false): string {
   if (p.discountPercent === null || p.discountPercent <= 0) return "Oferta";
-  return `${p.discountPercentVaries ? "Hasta " : ""}${percentOffLabel(p.discountPercent, p.discountLabel)}`;
+  return `${p.discountPercentVaries ? "Hasta " : ""}${percentOffLabel(p.discountPercent, p.discountLabel, short)}`;
 }
 
-/** 15 → "-15% OFF"; con etiqueta: "-15% · BLACK FRIDAY" (src/lib/global-discount.ts). */
+/** 15 → "-15% OFF"; con etiqueta: "-15% BLACK FRIDAY" (src/lib/global-discount.ts). */
 export { percentOffLabel };
 
 /** Sin foto: el corazón de la marca, suave, para que la grilla no quede rota. */

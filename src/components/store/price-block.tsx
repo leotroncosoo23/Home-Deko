@@ -8,14 +8,23 @@ import { DEFAULT_PRICING, getPrices, type Prices, type PricingSettings } from "@
  * getPrices() (src/lib/pricing.ts):
  *
  *   card     tarjeta de producto (catálogo, inicio, relacionados, búsqueda)
- *              $ 34.200  ̶$̶ ̶3̶8̶.̶0̶0̶0̶
+ *              $ 34.200 [-10% OFF]
+ *              ̶$̶ ̶3̶8̶.̶0̶0̶0̶
  *              Precio de lista $ 47.120
  *              Hasta 12 cuotas sin interés de $ 3.926,67
- *   product  página del producto: lo mismo, más grande, con "-10% OFF" (badge)
- *   cart     línea del carrito / resumen del checkout: contado × cantidad y,
- *            si hay descuento, el tachado y la etiqueta ("-10% OFF" o
- *            "-20% · BLACK FRIDAY") debajo. Sin segunda línea.
+ *   product  página del producto: lo mismo, más grande
+ *   cart     línea del carrito / resumen del checkout: contado × cantidad con
+ *            el recuadro al lado y el tachado debajo. Sin segunda línea.
  *   total    debajo del total: "o hasta 6 cuotas sin interés de $ 9.920"
+ *
+ * El precio principal va SIEMPRE en el rojo de la marca (con o sin oferta).
+ * Con oferta (del producto o descuento general):
+ *   - al lado del precio, centrado: un recuadro rojo con texto blanco
+ *     ("-10% OFF", "Hasta -20% OFF" o "-20% BLACK FRIDAY"). En la tarjeta,
+ *     por debajo de 640 px, la versión corta ("-10%"). Si no entra al lado,
+ *     baja entero al renglón siguiente (flex-wrap; nunca corta el número);
+ *   - debajo, el precio sin oferta tachado, gris y más chico.
+ * Contraste: el rojo #c92728 contra el blanco da 5,5:1 (AA pide 4,5:1).
  *
  * Debajo del precio (card y product), chico y gris:
  *   - recargo > 0 → "Precio de lista $ {lista}"
@@ -33,8 +42,8 @@ export function PriceBlock({
   variant,
   qty = 1,
   from = false,
-  badge,
   tag,
+  tagShort,
   className,
 }: {
   prices: Prices;
@@ -45,71 +54,109 @@ export function PriceBlock({
   qty?: number;
   /** "Desde" delante (variantes con distinto precio). */
   from?: boolean;
-  /** Solo "product": la etiqueta "-10% OFF" al lado del tachado. */
-  badge?: React.ReactNode;
-  /** Solo "cart": el descuento de la línea, debajo del tachado (lineDiscountTag()). */
+  /** El texto del recuadro del descuento ("-10% OFF", "-20% BLACK FRIDAY"). Solo se ve con oferta. */
   tag?: string | null;
+  /** Solo "card": el texto corto del recuadro por debajo de 640 px ("-10%"). */
+  tagShort?: string | null;
   className?: string;
 }) {
   if (variant === "total") {
     return <SecondLine prices={prices} pricing={pricing} total className={cn("text-xs leading-snug", className)} />;
   }
 
+  const tagText = prices.oferta && tag ? tag : null;
+
   if (variant === "cart") {
     return (
-      <p className={cn("flex flex-col items-end whitespace-nowrap tabular-nums", className)}>
-        <span className={cn("font-semibold", prices.oferta && "text-brand")}>{formatPrice(prices.contado * qty)}</span>
-        {prices.oferta && (
-          <span className="text-xs text-muted-foreground line-through">
-            <span className="sr-only">Antes: </span>
-            {formatPrice(prices.contadoSinOferta * qty)}
-          </span>
-        )}
-        {/* El descuento de la línea: "-10% OFF" o "-20% · BLACK FRIDAY" */}
-        {prices.oferta && tag && <span className="text-[11px] font-semibold text-brand">{tag}</span>}
-      </p>
+      <div className={cn("flex min-w-0 flex-col items-end gap-0.5 tabular-nums", className)}>
+        {/* Si el recuadro no entra al lado, baja entero (alineado a la derecha). */}
+        <p className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
+          <span className="font-semibold whitespace-nowrap text-brand">{formatPrice(prices.contado * qty)}</span>
+          {tagText && <DiscountTag text={tagText} size="cart" />}
+        </p>
+        {prices.oferta && <Before amount={prices.contadoSinOferta * qty} className="text-xs" />}
+      </div>
     );
   }
 
   const product = variant === "product";
   return (
-    // Tarjeta: 2 px entre el precio y la línea de lista (gap-0.5), compacta.
+    // Tarjeta: 2 px entre los renglones (gap-0.5), compacta.
     <div className={cn("flex min-w-0 flex-col", product ? "gap-1.5" : "gap-0.5", className)}>
       <p
         className={cn(
-          "flex min-w-0 flex-wrap items-baseline tabular-nums",
-          product ? "gap-x-3 gap-y-1" : "gap-x-2 gap-y-0.5",
+          "flex min-w-0 flex-wrap items-center tabular-nums",
+          product ? "gap-x-3 gap-y-1.5" : "gap-x-2 gap-y-1",
         )}
       >
-        {from && <span className={cn("text-muted-foreground", product ? "text-sm" : "text-xs")}>Desde</span>}
-        <span
-          className={cn(
-            "font-bold tracking-tight whitespace-nowrap",
-            product ? "text-[30px] leading-none md:text-[34px]" : "text-[17px] leading-tight md:text-xl",
-            prices.oferta ? "text-brand" : "text-foreground",
-          )}
-        >
-          {formatPrice(prices.contado)}
-        </span>
-        {prices.oferta && (
+        {/* "Desde" y el precio no se separan nunca */}
+        <span className="inline-flex items-baseline gap-x-1.5 whitespace-nowrap">
+          {from && <span className={cn("text-muted-foreground", product ? "text-sm" : "text-xs")}>Desde</span>}
           <span
             className={cn(
-              "whitespace-nowrap text-muted-foreground line-through",
-              product ? "text-base md:text-lg" : "text-[13px] md:text-sm",
+              "font-bold tracking-tight text-brand",
+              product ? "text-[30px] leading-none md:text-[34px]" : "text-[17px] leading-tight md:text-xl",
             )}
           >
-            <span className="sr-only">Antes: </span>
-            {formatPrice(prices.contadoSinOferta)}
+            {formatPrice(prices.contado)}
           </span>
-        )}
-        {product && prices.oferta && badge}
+        </span>
+        {tagText && <DiscountTag text={tagText} short={product ? null : tagShort} size={product ? "product" : "card"} />}
       </p>
+      {prices.oferta && (
+        <Before amount={prices.contadoSinOferta} className={product ? "text-base md:text-lg" : "text-[13px] md:text-sm"} />
+      )}
       <SecondLine
         prices={prices}
         pricing={pricing}
         className={product ? "text-sm leading-snug" : "text-xs leading-tight"}
       />
     </div>
+  );
+}
+
+/**
+ * El recuadro del descuento: fondo rojo de la marca, texto blanco en negrita,
+ * esquinas de 4 px. Con short, la versión corta por debajo de 640 px.
+ * Nunca se parte en dos renglones (si el texto es muy largo, termina en "…").
+ */
+function DiscountTag({
+  text,
+  short,
+  size,
+}: {
+  text: string;
+  short?: string | null;
+  size: "card" | "product" | "cart";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-block max-w-full truncate rounded-[4px] bg-brand leading-none font-bold tracking-tight whitespace-nowrap text-white",
+        size === "product" && "px-2 py-1.5 text-sm",
+        size === "card" && "px-1.5 py-1 text-[11px] md:text-xs",
+        size === "cart" && "px-1.5 py-1 text-[11px]",
+      )}
+    >
+      {short ? (
+        <>
+          <span className="sm:hidden">{short}</span>
+          <span className="hidden sm:inline">{text}</span>
+        </>
+      ) : (
+        text
+      )}
+    </span>
+  );
+}
+
+/** El precio sin oferta, tachado, gris y más chico (debajo del precio). */
+function Before({ amount, className }: { amount: number; className?: string }) {
+  return (
+    <p className={cn("whitespace-nowrap text-muted-foreground tabular-nums line-through", className)}>
+      <span className="sr-only">Antes: </span>
+      {formatPrice(amount)}
+    </p>
   );
 }
 
@@ -166,7 +213,7 @@ export function linePrices(line: { unitPrice: number; unitPriceBefore: number | 
   return getPrices({ price: line.unitPriceBefore ?? line.unitPrice, finalPrice: line.unitPrice }, DEFAULT_PRICING);
 }
 
-/** El descuento de una línea del carrito: "-10% OFF", "-20% · BLACK FRIDAY" o null. */
+/** El descuento de una línea del carrito: "-10% OFF", "-20% BLACK FRIDAY" o null. */
 export function lineDiscountTag(line: {
   unitPrice: number;
   unitPriceBefore: number | null;
