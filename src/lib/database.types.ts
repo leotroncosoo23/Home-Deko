@@ -100,6 +100,7 @@ export type Database = {
           image_path: string | null
           is_visible: boolean
           name: string
+          parent_id: string | null
           slug: string
           sort_order: number
           updated_at: string
@@ -111,6 +112,7 @@ export type Database = {
           image_path?: string | null
           is_visible?: boolean
           name: string
+          parent_id?: string | null
           slug: string
           sort_order?: number
           updated_at?: string
@@ -122,11 +124,20 @@ export type Database = {
           image_path?: string | null
           is_visible?: boolean
           name?: string
+          parent_id?: string | null
           slug?: string
           sort_order?: number
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       coupon_attempts: {
         Row: {
