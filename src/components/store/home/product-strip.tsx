@@ -93,7 +93,10 @@ export function ProductStrip({
         ref={trackRef}
         onScroll={update}
         className={cn(
-          "flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+          // relative: lo que va con position:absolute adentro (el "Antes:" sr-only del
+          // precio tachado) queda recortado por la tira. Sin esto, las tarjetas fuera
+          // de la pantalla ensanchaban la página y se podía mover de costado.
+          "relative flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
           // Celular/tablet: de borde a borde (mismo margen que STORE_CONTAINER).
           "-mx-4 gap-4 scroll-px-4 px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6",
           // PC: dentro del contenedor, 4 por vista.

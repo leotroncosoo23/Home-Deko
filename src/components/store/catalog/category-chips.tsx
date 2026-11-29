@@ -31,7 +31,7 @@ export function CategoryChips({
 
   return (
     <nav aria-label={`Subcategorías de ${main.name}`} className="-mx-4 sm:-mx-6 lg:mx-0">
-      <ul className="scrollbar-none flex snap-x gap-2 overflow-x-auto px-4 py-0.5 sm:px-6 lg:flex-wrap lg:overflow-visible lg:px-0">
+      <ul className="scrollbar-none relative flex snap-x gap-2 overflow-x-auto px-4 py-0.5 sm:px-6 lg:flex-wrap lg:overflow-visible lg:px-0">
         {chips.map((c) => (
           <li key={c.key} className="shrink-0 snap-start">
             <Link
