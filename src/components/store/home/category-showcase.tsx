@@ -19,7 +19,8 @@ export function CategoryShowcase({ categories }: { categories: StoreCategory[] }
     <ul
       className={cn(
         // Celular: carrusel de borde a borde (mismo margen que STORE_CONTAINER).
-        "-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-1",
+        // relative: recorta también lo absoluto de adentro (sin scroll lateral de la página)
+        "relative -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-1",
         "[scrollbar-width:none] sm:-mx-6 sm:scroll-px-6 sm:px-6 [&::-webkit-scrollbar]:hidden",
         "*:w-[85%] *:shrink-0 *:snap-start sm:*:w-[60%]",
         // Desde tablet: grilla, sin scroll.
