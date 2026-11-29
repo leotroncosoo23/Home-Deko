@@ -103,10 +103,12 @@ describe("el precio de lista y las cuotas no cambian", () => {
 });
 
 describe("etiqueta", () => {
-  it('"-20% OFF" sin etiqueta; "-20% · BLACK FRIDAY" con etiqueta', () => {
+  it('"-20% OFF" sin etiqueta; "-20% BLACK FRIDAY" con etiqueta; "-20%" corta', () => {
     expect(percentOffLabel(20)).toBe("-20% OFF");
     expect(percentOffLabel(20, null)).toBe("-20% OFF");
-    expect(percentOffLabel(20, "BLACK FRIDAY")).toBe("-20% · BLACK FRIDAY");
+    expect(percentOffLabel(20, "BLACK FRIDAY")).toBe("-20% BLACK FRIDAY");
+    expect(percentOffLabel(20, null, true)).toBe("-20%");
+    expect(percentOffLabel(20, "BLACK FRIDAY", true)).toBe("-20%");
   });
 });
 

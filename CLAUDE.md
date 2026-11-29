@@ -424,7 +424,8 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   (`src/components/store/catalog/`). Estado en la URL (`?orden=&min=&max=&pagina=`, + `q` y `categoria` en
   `/buscar`), parseado en `src/lib/catalog-params.ts`. 24 por tanda; "Ver más" es un link a `?pagina=N`.
   Búsqueda sobre `store_products.search_text` (nombre + categoría + principal + códigos de barras, sin tildes).
-- Tarjeta de producto (`product-card.tsx`): descuento como "-10% OFF" (redondeado) o "Hasta -20% OFF" si las variantes
+- Tarjeta de producto (`product-card.tsx`): descuento en un recuadro junto al precio (no sobre la foto) como "-10% OFF"
+  ("-10%" por debajo de 640 px; redondeado) o "Hasta -20% OFF" si las variantes
   ahorran distinto (`discount_percent_max/min` de la vista); "¡Últimas unidades!" si quedan 1 o 2 en total
   (`few_left`, un sí/no: la tienda nunca muestra el número de unidades). Lo que cambie el stock (también las
   ventas web del paso 4) tiene que llamar a `updateTag(STORE_PRODUCTS_TAG)` para que la etiqueta se actualice.
@@ -474,7 +475,10 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     el respaldo por MP; ver "Pagos según el plan"). En el checkout el cliente elige 1 pago o cuotas.
   - **Bloque de precio único**: `<PriceBlock variant="card" | "product" | "cart" | "total">` en
     `src/components/store/price-block.tsx` (con `getPrices()`), en tarjeta, página de producto, carrito y checkout.
-    Línea 1: contado grande (rojo con oferta) + contado sin oferta tachado al lado (+ "-X% OFF" en la página). Debajo,
+    Línea 1: contado grande, SIEMPRE en el rojo de la marca (`--brand` #c92728: 5,5:1 contra el blanco, pasa AA);
+    con oferta, al lado y centrado un recuadro rojo con texto blanco (esquinas de 4 px: "-10% OFF", "-20% BLACK
+    FRIDAY"; en la tarjeta por debajo de 640 px "-10%"; si no entra, baja entero al renglón siguiente) y, en el
+    renglón de abajo, el contado sin oferta tachado, gris y más chico (rama `precios-rojos`). Debajo,
     chico y gris: con recargo > 0 "Precio de lista $ {lista}" y, con cuotas, otro renglón "Hasta {N} cuotas sin interés
     de $ {cuota}"; sin recargo ni cuotas, nada. Carrito: "Total" con el contado y, con cuotas, debajo "o hasta {N}
     cuotas sin interés de $ {cuota}". Checkout: el selector "Forma de pago" (ver arriba). Tarjeta compacta (rama
@@ -498,7 +502,7 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     checkout en lugar del campo). Con "Permitir cupones" prendido, el cupón va sobre el precio con descuento
     (porcentaje sobre `final_price`; monto fijo sobre el subtotal), sin la regla del mejor precio.
   - App: `src/lib/global-discount.ts` repite la regla (vigencia, precio a centavos, etiqueta
-    `percentOffLabel(%, label)` → "-20% OFF" o "-20% · BLACK FRIDAY") para la caché, los textos y los tests
+    `percentOffLabel(%, label)` → "-20% OFF" o "-20% BLACK FRIDAY"; con `short`, "-20%") para la caché, los textos y los tests
     (`global-discount.test.ts`). Tarjeta y página: badge con la etiqueta; carrito y checkout: el descuento en cada
     línea (`lineDiscountTag()`).
   - **Caché**: guardar Configuración llama a `updateTag` de configuración y productos. Para el cambio por fecha, las

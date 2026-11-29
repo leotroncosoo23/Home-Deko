@@ -515,7 +515,7 @@ function GlobalDiscountFields({
   );
 }
 
-/** "En la tienda: -20% · BLACK FRIDAY. Ej.: $ 38.000 → $ 30.400 en 1 pago." */
+/** "En la tienda: -20% BLACK FRIDAY. Ej.: $ 38.000 → $ 30.400 en 1 pago." */
 function globalLabelExample(values: SettingsInput): string {
   const pct = Number(values.globalDiscountPercent);
   if (!Number.isInteger(pct) || pct < 1 || pct > 90) return "Se muestra junto al % en la tienda.";

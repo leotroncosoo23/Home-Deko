@@ -850,8 +850,15 @@ function SummaryLine({ line, pricing }: { line: CartLine; pricing: PricingSettin
         <span className="line-clamp-2 font-medium">{line.name}</span>
         {line.variantLabel && <span className="text-muted-foreground">{line.variantLabel}</span>}
       </span>
-      {/* En 1 pago, el descuento de la línea ("-20% · BLACK FRIDAY"); en cuotas, la lista no lleva descuento. */}
-      <PriceBlock variant="cart" prices={prices} qty={line.qty} tag={pricing ? null : lineDiscountTag(line)} className="text-sm" />
+      {/* En 1 pago, el descuento de la línea ("-20% BLACK FRIDAY", en un recuadro junto al precio); en cuotas, la lista no lleva descuento.
+          max-w-[50%]: si el recuadro no entra al lado del precio, baja (y el nombre no queda aplastado). */}
+      <PriceBlock
+        variant="cart"
+        prices={prices}
+        qty={line.qty}
+        tag={pricing ? null : lineDiscountTag(line)}
+        className="max-w-[50%] text-sm"
+      />
     </li>
   );
 }
