@@ -119,6 +119,27 @@ export function isTestCredentials(): Promise<boolean> {
   });
 }
 
+/**
+ * "Probar conexión" (Configuración → Pagos, solo desarrollador): consulta la
+ * cuenta (/users/me). No crea pagos ni cobra. Dice si las credenciales son de
+ * PRUEBA. Nunca devuelve el token ni datos de la cuenta.
+ */
+export async function testMercadoPagoConnection(): Promise<{ ok: true; test: boolean } | { ok: false; error: string }> {
+  if (!process.env.MERCADOPAGO_ACCESS_TOKEN?.trim()) return { ok: false, error: "Faltan credenciales de Mercado Pago." };
+  try {
+    const res = await mpFetch("/users/me");
+    if (!res.ok) {
+      await logMpError("probar conexión", res);
+      return { ok: false, error: `Mercado Pago respondió ${res.status}. Revisá el Access Token.` };
+    }
+    const user = userSchema.parse(await res.json());
+    const test = requireEnv("MERCADOPAGO_ACCESS_TOKEN").startsWith("TEST-") || (user.tags ?? []).includes("test_user");
+    return { ok: true, test };
+  } catch (e) {
+    return { ok: false, error: e instanceof MercadoPagoError ? e.message : "Error inesperado al conectar con Mercado Pago." };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Preferencia (link de pago)
 // ---------------------------------------------------------------------------
@@ -135,7 +156,8 @@ export type PreferenceInput = {
   expires: boolean;
   expiration_date_from: string;
   expiration_date_to: string;
-  payment_methods: { excluded_payment_types: { id: string }[]; installments?: number };
+  /** installments = máximo de cuotas que deja elegir MP (1 en "1 pago"). Ver src/lib/payments/mp-preference.ts. */
+  payment_methods: { excluded_payment_types: { id: string }[]; installments?: number; default_installments?: number };
   metadata?: Record<string, string | number>;
 };
 

@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCuit, formatMoneyInput, formatPrice, parseMoney } from "@/lib/format";
+import { GLOBAL_DISCOUNT_LABEL_MAX, globalDiscountPrice, percentOffLabel } from "@/lib/global-discount";
 import { INSTALLMENT_OPTIONS, listPrice } from "@/lib/pricing";
 import { useUnsavedWarning } from "../../productos/_components/use-unsaved-warning";
 import { saveStoreSettings } from "../actions";
@@ -42,6 +43,12 @@ function toInput(s: AdminSettings): SettingsInput {
     listSurchargePercent: formatMoneyInput(s.listSurchargePercent),
     installmentsEnabled: String(s.installmentsEnabled),
     installmentsMax: String(s.installmentsMax),
+    globalDiscountEnabled: String(s.globalDiscount.enabled),
+    globalDiscountPercent: String(s.globalDiscount.percent),
+    globalDiscountLabel: s.globalDiscount.label,
+    globalDiscountStartsOn: s.globalDiscount.startsOn ?? "",
+    globalDiscountEndsOn: s.globalDiscount.endsOn ?? "",
+    couponsDuringGlobalDiscount: String(s.globalDiscount.couponsAllowed),
   };
 }
 
@@ -242,9 +249,19 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
       <SectionCard
         icon={Receipt}
         title="Precios"
-        description="Precio de lista, cuotas e impuestos. El precio que cargás en cada producto es el precio en 1 pago (contado)."
+        description="Descuento general, precio de lista, cuotas e impuestos. El precio que cargás en cada producto es el precio en 1 pago (contado)."
         contentClassName="grid gap-5"
       >
+        {/* Descuento general (Black Friday, aniversario…) */}
+        <GlobalDiscountFields
+          ids={ids}
+          values={values}
+          errors={errors}
+          pending={pending}
+          set={set}
+          fieldProps={fieldProps}
+        />
+
         {/* Recargo para el precio de lista */}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-listSurchargePercent`}>% recargo para precio de lista (cuotas)</Label>
@@ -380,6 +397,130 @@ function listExample(text: string): string {
     return "Con 0, el precio de lista es igual al precio en 1 pago y no se muestra. Las ofertas se aplican sobre el precio en 1 pago.";
   }
   return `Ej.: en 1 pago $ 38.000 → precio de lista (cuotas) ${formatPrice(listPrice(38000, pct))}. Las ofertas se aplican sobre el precio en 1 pago; el de lista no cambia.`;
+}
+
+/**
+ * "Descuento general": interruptor, %, etiqueta, fechas y cupones. Con una
+ * vista previa en una frase ("Hoy: $ 38.000 → $ 30.400 en 1 pago…").
+ */
+function GlobalDiscountFields({
+  ids,
+  values,
+  errors,
+  pending,
+  set,
+  fieldProps,
+}: {
+  ids: string;
+  values: SettingsInput;
+  errors: Partial<Record<SettingsField, string>>;
+  pending: boolean;
+  set: (field: SettingsField, value: string) => void;
+  fieldProps: (field: SettingsField) => Record<string, unknown>;
+}) {
+  const on = values.globalDiscountEnabled === "true";
+  const off = pending || !on;
+  return (
+    <div className="flex flex-col gap-4 rounded-xl border border-dashed p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${ids}-globalDiscountEnabled`}>Descuento general</Label>
+          <FieldHelp id={`${ids}-globalDiscountEnabled-help`} error={errors.globalDiscountEnabled}>
+            Un % para todos los productos (Black Friday, aniversario…), solo sobre el precio en 1 pago. El precio de
+            lista y las cuotas no cambian. Si un producto ya tiene una oferta mayor, se usa la mayor: nunca se suman.
+          </FieldHelp>
+        </div>
+        <Switch
+          id={`${ids}-globalDiscountEnabled`}
+          checked={on}
+          onCheckedChange={(checked) => set("globalDiscountEnabled", String(checked === true))}
+          disabled={pending}
+          aria-describedby={`${ids}-globalDiscountEnabled-help`}
+          className="mt-0.5"
+        />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${ids}-globalDiscountPercent`}>Descuento</Label>
+          <div
+            className={cn(
+              "flex h-8 items-center overflow-hidden rounded-lg border border-input text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+              errors.globalDiscountPercent && "border-destructive ring-3 ring-destructive/20",
+            )}
+          >
+            <input
+              {...fieldProps("globalDiscountPercent")}
+              disabled={off}
+              inputMode="numeric"
+              placeholder="20"
+              autoComplete="off"
+              className="h-full min-w-0 flex-1 bg-transparent px-2.5 tabular-nums outline-none disabled:opacity-50"
+            />
+            <span className="flex h-full items-center border-l bg-muted px-2.5 text-muted-foreground">%</span>
+          </div>
+          <FieldHelp id={`${ids}-globalDiscountPercent-help`} error={errors.globalDiscountPercent}>
+            De 1 a 90.
+          </FieldHelp>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${ids}-globalDiscountLabel`}>Etiqueta (opcional)</Label>
+          <Input
+            {...fieldProps("globalDiscountLabel")}
+            disabled={off}
+            maxLength={GLOBAL_DISCOUNT_LABEL_MAX}
+            placeholder="BLACK FRIDAY"
+          />
+          <FieldHelp id={`${ids}-globalDiscountLabel-help`} error={errors.globalDiscountLabel}>
+            {globalLabelExample(values)}
+          </FieldHelp>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${ids}-globalDiscountStartsOn`}>Desde (opcional)</Label>
+          <Input {...fieldProps("globalDiscountStartsOn")} disabled={off} type="date" className="tabular-nums" />
+          <FieldHelp id={`${ids}-globalDiscountStartsOn-help`} error={errors.globalDiscountStartsOn}>
+            Empieza a las 00:00 de ese día. Vacío: desde que lo guardás.
+          </FieldHelp>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${ids}-globalDiscountEndsOn`}>Hasta (opcional)</Label>
+          <Input {...fieldProps("globalDiscountEndsOn")} disabled={off} type="date" className="tabular-nums" />
+          <FieldHelp id={`${ids}-globalDiscountEndsOn-help`} error={errors.globalDiscountEndsOn}>
+            Termina a las 23:59 de ese día y todo vuelve solo a la normalidad. Vacío: hasta que lo apagues.
+          </FieldHelp>
+        </div>
+      </div>
+
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${ids}-couponsDuringGlobalDiscount`}>Permitir cupones durante el descuento general</Label>
+          <FieldHelp id={`${ids}-couponsDuringGlobalDiscount-help`} error={errors.couponsDuringGlobalDiscount}>
+            Apagado (recomendado): mientras dura el descuento, los cupones no se pueden usar y el carrito lo avisa.
+            Prendido: el cupón se aplica sobre el precio que ya tiene el descuento.
+          </FieldHelp>
+        </div>
+        <Switch
+          id={`${ids}-couponsDuringGlobalDiscount`}
+          checked={values.couponsDuringGlobalDiscount === "true"}
+          onCheckedChange={(checked) => set("couponsDuringGlobalDiscount", String(checked === true))}
+          disabled={off}
+          aria-describedby={`${ids}-couponsDuringGlobalDiscount-help`}
+          className="mt-0.5"
+        />
+      </div>
+    </div>
+  );
+}
+
+/** "En la tienda: -20% · BLACK FRIDAY. Ej.: $ 38.000 → $ 30.400 en 1 pago." */
+function globalLabelExample(values: SettingsInput): string {
+  const pct = Number(values.globalDiscountPercent);
+  if (!Number.isInteger(pct) || pct < 1 || pct > 90) return "Se muestra junto al % en la tienda.";
+  const label = values.globalDiscountLabel.trim();
+  return `En la tienda: «${percentOffLabel(pct, label || null)}». Ej.: ${formatPrice(38000)} → ${formatPrice(globalDiscountPrice(38000, pct))} en 1 pago.`;
 }
 
 /** Texto de ayuda debajo de cada campo; si hay un error, muestra el error en su lugar. */

@@ -7,7 +7,7 @@ import { AlertCircle, Loader2, Lock, ShoppingBag, Store, Truck, UserRound } from
 import { checkCoupon, startCheckout } from "@/app/(tienda)/finalizar-compra/actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AccountDetails } from "@/lib/account-schema";
-import type { CartLine } from "@/lib/cart";
+import type { CartData, CartLine } from "@/lib/cart";
 import {
   checkoutSchemaFor,
   fieldErrorsFrom,
@@ -18,7 +18,7 @@ import {
   type CheckoutFieldErrors,
   type CheckoutFieldName,
 } from "@/lib/checkout-schema";
-import type { AppliedCoupon } from "@/lib/coupons";
+import { globalDiscountCouponNotice, type AppliedCoupon } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import {
   cartTotals,
@@ -31,7 +31,7 @@ import {
   type PricingSettings,
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
-import { linePrices, PriceBlock } from "../price-block";
+import { lineDiscountTag, linePrices, PriceBlock } from "../price-block";
 import { PaymentPlanPicker } from "./payment-plan";
 import { CouponField } from "./coupon-field";
 import { WhatsAppIcon } from "../whatsapp-icon";
@@ -50,19 +50,25 @@ export type StoreInfo = {
   storeAddress: string;
   storeHours: string;
   whatsappHref: string | null;
-  /** Medio de pago activo (lo decide el servidor con PAYMENT_PROVIDER). */
+  /** Quién cobra cada forma de pago (lo decide el servidor: src/lib/payments/routing.ts). */
   payment: CheckoutPayment;
 };
 
-/** Lo que el formulario necesita saber del medio de pago. */
-export type CheckoutPayment = {
-  /** false = faltan credenciales: no se puede pagar online (se ofrece WhatsApp). */
-  available: boolean;
+/** Lo que el formulario necesita saber del proveedor de una forma de pago. */
+export type PlanPayment = {
   /** Getnet: pide DNI y dirección de facturación. */
   requiresBilling: boolean;
   payButton: string;
   redirecting: string;
   secureNote: string;
+  /** "Pagás en la página de Mercado Pago". */
+  where: string;
+};
+
+/** null = esa forma de pago no se puede ofrecer (falta quien la cobre). Las dos null → WhatsApp. */
+export type CheckoutPayment = {
+  single: PlanPayment | null;
+  installments: PlanPayment | null;
 };
 
 /** La cuenta del cliente logueado (para completar el formulario solo). */
@@ -146,6 +152,7 @@ export function CheckoutForm({
   lines,
   shippingCost,
   pricing,
+  globalDiscount,
   store,
   account,
   onCartChanged,
@@ -154,6 +161,8 @@ export function CheckoutForm({
   shippingCost: number;
   /** Recargo de lista y cuotas (getCartLines). */
   pricing: PricingSettings;
+  /** Descuento general vigente (getCartLines), para el aviso de cupones. */
+  globalDiscount: CartData["globalDiscount"];
   store: StoreInfo;
   /** null = compra como invitado. */
   account: CheckoutAccount | null;
@@ -166,21 +175,27 @@ export function CheckoutForm({
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
+  // Forma de pago: 1 pago (por defecto) o cuotas, con la cantidad más alta
+  // permitida. Cada una tiene su proveedor; la que no tiene quién la cobre no
+  // se ofrece (sin Mercado Pago no hay "1 pago").
+  const payment = store.payment;
+  const choices = payment.installments ? installmentChoices(pricing) : [];
+  const singleAvailable = payment.single !== null;
+  const [plan, setPlan] = useState<PaymentPlan>(singleAvailable ? "single" : "installments");
+  const [installments, setInstallments] = useState<InstallmentCount>(choices.at(-1) ?? 6);
   // El servidor puede avisar que los pagos no están disponibles aunque la
   // página se haya cargado antes con el pago activo.
-  const [unavailable, setUnavailable] = useState(!store.payment.available);
-  const payment = store.payment;
+  const [unavailable, setUnavailable] = useState(!singleAvailable && choices.length === 0);
   const [pending, startTransition] = useTransition();
   const busy = pending || redirecting;
   // Cupón: el descuento lo calcula SIEMPRE el servidor (checkCoupon). Acá
   // solo se guarda lo que respondió, para mostrarlo en el resumen.
+  // Los cupones son solo para 1 pago, y no van durante el descuento general
+  // (salvo que Configuración lo permita).
   const [coupon, setCoupon] = useState<AppliedCoupon | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [couponBusy, setCouponBusy] = useState(false);
-  // Forma de pago: 1 pago (por defecto) o cuotas, con la cantidad más alta permitida.
-  const choices = installmentChoices(pricing);
-  const [plan, setPlan] = useState<PaymentPlan>("single");
-  const [installments, setInstallments] = useState<InstallmentCount>(choices.at(-1) ?? 6);
+  const couponsBlockedByDiscount = globalDiscount !== null && !globalDiscount.couponsAllowed;
 
   async function runCouponCheck(code: string, delivery: SavedCustomer["delivery"]) {
     setCouponBusy(true);
@@ -240,7 +255,7 @@ export function CheckoutForm({
       items: getCartSnapshot(),
     };
     // Primero en el navegador, para avisar rápido. El servidor valida otra vez.
-    const parsed = checkoutSchemaFor(payment.requiresBilling).safeParse(payload);
+    const parsed = checkoutSchemaFor(current?.requiresBilling ?? false).safeParse(payload);
     if (!parsed.success) {
       showErrors(fieldErrorsFrom(parsed.error), "Revisá los datos marcados.");
       return;
@@ -270,8 +285,8 @@ export function CheckoutForm({
         return;
       }
       if (result.planChanged) {
-        // Las cuotas elegidas ya no se pueden usar: vuelve a 1 pago y avisa.
-        setPlan("single");
+        // La forma de pago elegida ya no se puede usar: vuelve a 1 pago y avisa.
+        if (singleAvailable) setPlan("single");
         showErrors({ installments: result.error }, result.error);
         return;
       }
@@ -306,8 +321,10 @@ export function CheckoutForm({
     pricing,
   );
   const installmentsTotal = planTotal(listTotals, "installments") + shipping;
-  const onInstallments = choices.length > 0 && plan === "installments" && !coupon;
+  const onInstallments = choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
   const total = onInstallments ? installmentsTotal : singleTotal;
+  // Quién cobra lo elegido (textos del botón, DNI y facturación si es Getnet).
+  const current = onInstallments ? payment.installments : payment.single;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
@@ -374,7 +391,7 @@ export function CheckoutForm({
                 />
               </Field>
             </div>
-            {payment.requiresBilling && (
+            {current?.requiresBilling && (
               <Field
                 id="co-dni"
                 label="DNI"
@@ -495,12 +512,12 @@ export function CheckoutForm({
           </Section>
 
           {/* ---- Facturación (Getnet la pide) ---- */}
-          {payment.requiresBilling && values.delivery === "shipping" && (
+          {current?.requiresBilling && values.delivery === "shipping" && (
             <p className="px-1 text-sm text-muted-foreground">
               Para el pago usamos tu dirección de envío como dirección de facturación.
             </p>
           )}
-          {payment.requiresBilling && values.delivery === "pickup" && (
+          {current?.requiresBilling && values.delivery === "pickup" && (
             <Section title="Dirección de facturación" description="La de tu tarjeta o tu domicilio. La pide el procesador de pagos.">
               <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                 <Field id="co-billingStreet" label="Calle" error={errors.billingStreet}>
@@ -561,10 +578,12 @@ export function CheckoutForm({
             ))}
           </ul>
 
-          {/* Forma de pago: solo con las cuotas prendidas en Configuración */}
-          {choices.length > 0 && (
+          {/* Forma de pago: solo con cuotas disponibles (prendidas y con quien las cobre) */}
+          {choices.length > 0 && payment.installments && (
             <PaymentPlanPicker
               choices={choices}
+              singleNote={payment.single?.where ?? null}
+              installmentsNote={payment.installments.where}
               plan={onInstallments ? "installments" : "single"}
               installments={installments}
               onChange={(p, n) => {
@@ -632,16 +651,25 @@ export function CheckoutForm({
             )}
           </dl>
 
-          <CouponField
-            applied={coupon}
-            error={couponError}
-            busy={couponBusy || busy}
-            onApply={(code) => void runCouponCheck(code, values.delivery)}
-            onRemove={() => {
-              setCoupon(null);
-              setCouponError(null);
-            }}
-          />
+          {/* Cupones: solo para 1 pago. Durante el descuento general, un aviso en su lugar. */}
+          {couponsBlockedByDiscount && globalDiscount ? (
+            <p className="rounded-xl bg-brand-soft/60 p-3 text-sm text-brand-hover">
+              {globalDiscountCouponNotice(globalDiscount)}
+            </p>
+          ) : (
+            singleAvailable && (
+              <CouponField
+                applied={coupon}
+                error={couponError}
+                busy={couponBusy || busy}
+                onApply={(code) => void runCouponCheck(code, values.delivery)}
+                onRemove={() => {
+                  setCoupon(null);
+                  setCouponError(null);
+                }}
+              />
+            )
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="co-acceptTerms" className="flex cursor-pointer items-start gap-3 text-sm leading-snug">
@@ -702,11 +730,11 @@ export function CheckoutForm({
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-6 text-[15px] font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/30 focus-visible:outline-none disabled:opacity-70"
               >
                 {busy && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                {redirecting ? payment.redirecting : pending ? "Preparando tu pago…" : payment.payButton}
+                {redirecting ? current?.redirecting : pending ? "Preparando tu pago…" : current?.payButton}
               </button>
               <p className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
                 <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-                {payment.secureNote}
+                {current?.secureNote}
               </p>
             </>
           )}
@@ -822,7 +850,8 @@ function SummaryLine({ line, pricing }: { line: CartLine; pricing: PricingSettin
         <span className="line-clamp-2 font-medium">{line.name}</span>
         {line.variantLabel && <span className="text-muted-foreground">{line.variantLabel}</span>}
       </span>
-      <PriceBlock variant="cart" prices={prices} qty={line.qty} className="text-sm" />
+      {/* En 1 pago, el descuento de la línea ("-20% · BLACK FRIDAY"); en cuotas, la lista no lleva descuento. */}
+      <PriceBlock variant="cart" prices={prices} qty={line.qty} tag={pricing ? null : lineDiscountTag(line)} className="text-sm" />
     </li>
   );
 }

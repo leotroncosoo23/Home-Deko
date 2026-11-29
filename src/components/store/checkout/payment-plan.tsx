@@ -14,10 +14,13 @@ import { ErrorText } from "../form-field";
  *         ( ) 3 cuotas de $ 23.973,33
  *         (●) 6 cuotas de $ 11.986,67
  *
- * Solo se muestra con las cuotas prendidas en Configuración (si no, todo es
- * 1 pago). Con un cupón aplicado, las cuotas quedan deshabilitadas: los
- * cupones son solo para 1 pago. Los montos son INFORMATIVOS: el total que
- * vale lo calcula create_order con la misma regla.
+ * Solo se muestra con las cuotas disponibles (prendidas en Configuración y con
+ * quien las cobre: Getnet o el respaldo de Mercado Pago). Sin Mercado Pago
+ * no hay "1 pago" y queda solo la opción de cuotas. Debajo de cada opción,
+ * quién cobra ("Pagás en la página de Mercado Pago"). Con un cupón aplicado,
+ * las cuotas quedan deshabilitadas: los cupones son solo para 1 pago. Los
+ * montos son INFORMATIVOS: el total que vale lo calcula create_order con la
+ * misma regla.
  */
 export function PaymentPlanPicker({
   choices,
@@ -27,10 +30,16 @@ export function PaymentPlanPicker({
   singleTotal,
   installmentsTotal,
   couponCode,
+  singleNote,
+  installmentsNote,
   error,
 }: {
   /** 3/6/9/12 hasta el máximo de Configuración (installmentChoices). */
   choices: InstallmentCount[];
+  /** Debajo de "1 pago" (quién cobra), o null si "1 pago" no está disponible (sin Mercado Pago). */
+  singleNote: string | null;
+  /** Debajo de "Cuotas sin interés" (quién cobra). */
+  installmentsNote: string;
   plan: PaymentPlan;
   installments: InstallmentCount;
   onChange: (plan: PaymentPlan, installments: InstallmentCount) => void;
@@ -43,8 +52,9 @@ export function PaymentPlanPicker({
   error?: string;
 }) {
   const ids = useId();
-  const blocked = couponCode !== null;
-  const onInstallments = plan === "installments" && !blocked;
+  const singleAvailable = singleNote !== null;
+  const blocked = couponCode !== null && singleAvailable;
+  const onInstallments = (plan === "installments" || !singleAvailable) && !blocked;
 
   return (
     // La línea de arriba va en un div: en un <fieldset> con borde, el <legend> queda cortado por la línea.
@@ -57,13 +67,16 @@ export function PaymentPlanPicker({
       >
         <legend className="mb-2.5 font-semibold">Forma de pago</legend>
 
-        <PlanOption
-          name={`${ids}-plan`}
-          checked={!onInstallments}
-          onSelect={() => onChange("single", installments)}
-          title="1 pago"
-          amount={singleTotal}
-        />
+        {singleAvailable && (
+          <PlanOption
+            name={`${ids}-plan`}
+            checked={!onInstallments}
+            onSelect={() => onChange("single", installments)}
+            title="1 pago"
+            amount={singleTotal}
+            note={singleNote}
+          />
+        )}
 
         <PlanOption
           name={`${ids}-plan`}
@@ -72,7 +85,11 @@ export function PaymentPlanPicker({
           onSelect={() => onChange("installments", installments)}
           title="Cuotas sin interés"
           amount={installmentsTotal}
-          note={blocked ? `El cupón ${couponCode} es solo para pagar en 1 pago. Quitalo para pagar en cuotas.` : null}
+          note={
+            blocked
+              ? `El cupón ${couponCode} es solo para pagar en 1 pago. Quitalo para pagar en cuotas.`
+              : installmentsNote
+          }
         >
           {onInstallments && (
             <div role="radiogroup" aria-label="Cantidad de cuotas" className="mt-1 flex flex-col gap-1.5">

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "cn";
+import { percentOffLabel } from "@/lib/global-discount";
 import { getPrices, type PricingSettings } from "@/lib/pricing";
 import type { StoreProduct } from "@/lib/store-data";
 import { productHref } from "@/lib/store-nav";
@@ -147,7 +148,14 @@ export function ProductBadges({ product: p }: { product: StoreProduct }) {
         </span>
       )}
       {discount && (
-        <span className="rounded-full bg-brand px-3 py-1 text-[13px] font-bold tracking-tight text-white shadow-sm tabular-nums md:text-sm">
+        // Con la etiqueta del descuento general ("-20% · BLACK FRIDAY"), un poco más
+        // chica y en un solo renglón: en la tarjeta angosta del celular se partía.
+        <span
+          className={cn(
+            "max-w-full truncate rounded-full bg-brand font-bold tracking-tight whitespace-nowrap text-white shadow-sm tabular-nums",
+            p.discountLabel ? "px-2.5 py-1 text-[11px] md:text-[13px]" : "px-3 py-1 text-[13px] md:text-sm",
+          )}
+        >
           {discountLabel(p)}
         </span>
       )}
@@ -169,18 +177,17 @@ export function ProductBadges({ product: p }: { product: StoreProduct }) {
 
 /**
  * Etiqueta del descuento: "-10% OFF", o "Hasta -20% OFF" si las variantes
- * ahorran distinto (descuento de monto fijo con precios distintos). Si el
- * porcentaje redondea a 0, queda "Oferta".
+ * ahorran distinto (descuento de monto fijo con precios distintos). Con el
+ * descuento general con etiqueta: "-20% · BLACK FRIDAY". Si el porcentaje
+ * redondea a 0, queda "Oferta".
  */
 export function discountLabel(p: StoreProduct): string {
   if (p.discountPercent === null || p.discountPercent <= 0) return "Oferta";
-  return `${p.discountPercentVaries ? "Hasta " : ""}${percentOffLabel(p.discountPercent)}`;
+  return `${p.discountPercentVaries ? "Hasta " : ""}${percentOffLabel(p.discountPercent, p.discountLabel)}`;
 }
 
-/** 15 → "-15% OFF". */
-export function percentOffLabel(percent: number): string {
-  return `-${percent}% OFF`;
-}
+/** 15 → "-15% OFF"; con etiqueta: "-15% · BLACK FRIDAY" (src/lib/global-discount.ts). */
+export { percentOffLabel };
 
 /** Sin foto: el corazón de la marca, suave, para que la grilla no quede rota. */
 export function NoPhoto() {

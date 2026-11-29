@@ -5,7 +5,8 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { CART_MAX_ITEMS, CART_MAX_QTY, type CartData, type CartLine } from "@/lib/cart";
 import { getPrices } from "@/lib/pricing";
-import { getStoreSettings, pricingFrom } from "@/lib/store-settings";
+import { previewVariantPrice } from "@/lib/store-data";
+import { getStoreSettings, globalDiscountFrom, pricingFrom } from "@/lib/store-settings";
 import { publicImageUrl } from "@/lib/storage";
 import { CUSTOMER_VIEW_COOKIE, CUSTOMER_VIEW_VALUE } from "@/lib/store-viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -67,12 +68,15 @@ export async function getCartLines(input: unknown): Promise<CartData> {
   const settingsPromise = getStoreSettings();
   if (ids.length === 0) {
     const s = await settingsPromise;
-    return { lines: [], shippingCost: s.shippingCost, pricing: pricingFrom(s) };
+    return { lines: [], shippingCost: s.shippingCost, pricing: pricingFrom(s), globalDiscount: globalDiscountFrom(s) };
   }
 
   const supabase = await createClient();
   const [variants, links] = await Promise.all([
-    supabase.from("store_variants").select("variant_id, product_id, price, final_price, stock").in("variant_id", ids),
+    supabase
+      .from("store_variants")
+      .select("variant_id, product_id, price, final_price, stock, discount_source, discount_label")
+      .in("variant_id", ids),
     supabase
       .from("variant_option_values")
       .select("variant_id, option_value_id, product_option_values(value, position, product_options(position))")
@@ -134,6 +138,7 @@ export async function getCartLines(input: unknown): Promise<CartData> {
         imageUrl: null,
         unitPrice: 0,
         unitPriceBefore: null,
+        discountLabel: null,
         maxQty: 0,
       };
     }
@@ -142,9 +147,14 @@ export async function getCartLines(input: unknown): Promise<CartData> {
     const colorPhoto = values.map((x) => photoByValue.get(x.id)).find(Boolean);
     const imagePath = colorPhoto ?? p.primary_image_path;
     const price = Number(v.price ?? 0);
-    const finalPrice = Number(v.final_price ?? price);
-    // Contado = precio cargado con la oferta = lo que cobra create_order (final_price)
-    const prices = getPrices({ price, finalPrice }, pricing);
+    // Contado = precio cargado con el mayor descuento vigente (oferta o general)
+    // = lo que cobra create_order (final_price de store_variants).
+    const shown = previewVariantPrice({
+      price,
+      finalPrice: Number(v.final_price ?? price),
+      discountLabel: v.discount_source === "global" ? v.discount_label : null,
+    });
+    const prices = getPrices({ price, finalPrice: shown.finalPrice }, pricing);
     const stock = v.stock ?? 0;
     const qty = Math.min(requested, stock);
 
@@ -158,9 +168,10 @@ export async function getCartLines(input: unknown): Promise<CartData> {
       imageUrl: imagePath ? publicImageUrl(imagePath) : null,
       unitPrice: prices.contado,
       unitPriceBefore: prices.oferta ? prices.contadoSinOferta : null,
+      discountLabel: prices.oferta ? shown.discountLabel : null,
       maxQty: stock,
     };
   });
 
-  return { lines, shippingCost: settings.shippingCost, pricing };
+  return { lines, shippingCost: settings.shippingCost, pricing, globalDiscount: globalDiscountFrom(settings) };
 }

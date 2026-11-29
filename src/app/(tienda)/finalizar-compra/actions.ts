@@ -18,15 +18,18 @@ import { allowCouponAttempt } from "@/lib/coupon-rate-limit";
 import { COUPON_RATE_LIMIT_MESSAGE, couponErrorMessage, type CouponQuote, type CouponQuoteError } from "@/lib/coupons";
 import { createPreference, isTestCredentials, mpDate, type PreferenceInput } from "@/lib/mercadopago";
 import { createOrderToken, orderPath } from "@/lib/order-token";
-import {
-  GETNET_INTENT_EXPIRES,
-  GETNET_INTENT_TTL_MS,
-  onlinePaymentsAvailable,
-  paymentCopy,
-  paymentProvider,
-} from "@/lib/payments/config";
+import { GETNET_INTENT_EXPIRES, GETNET_INTENT_TTL_MS, paymentAvailability } from "@/lib/payments/config";
 import { createPaymentIntent, getnetOrderReference } from "@/lib/payments/getnet";
+import { preferenceItems, preferencePaymentMethods } from "@/lib/payments/mp-preference";
+import {
+  availablePlans,
+  installmentsFallback,
+  providerFor,
+  type PaymentPlan,
+  type PaymentProvider,
+} from "@/lib/payments/routing";
 import { notificationBaseUrl, siteUrl } from "@/lib/site-url";
+import { getStoreSettings } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** La preferencia (link de pago) vence a las 2 horas: nadie paga después un precio viejo. */
@@ -37,29 +40,45 @@ const GENERIC_ERROR = "No pudimos iniciar el pago. Probá de nuevo en unos minut
 type CheckoutData = z.output<ReturnType<typeof checkoutSchemaFor>>;
 type AdminClient = ReturnType<typeof createAdminClient>;
 
+/** Solo la forma de pago, para elegir el proveedor ANTES de validar el resto. */
+const planPeek = z.object({ paymentPlan: z.enum(["single", "installments"]).optional() }).loose();
+
 /**
  * "Ir a pagar".
  *
- * 1. Valida los datos (zod). Con Getnet, también DNI y facturación.
- * 2. create_order (en la base): precios de store_variants, envío de
- *    Configuración, verifica stock. El total lo calcula la base.
- * 3. Crea el pago en el proveedor activo (PAYMENT_PROVIDER) con lo GUARDADO
- *    en el pedido: payment intent de Getnet o preferencia de Mercado Pago.
- * 4. Devuelve el link de pago; el navegador redirige.
+ * 1. Elige el proveedor según la forma de pago (src/lib/payments/routing.ts):
+ *    1 pago → Mercado Pago; cuotas → Getnet (o Mercado Pago de respaldo).
+ * 2. Valida los datos (zod). Si cobra Getnet, también DNI y facturación.
+ * 3. create_order (en la base): precios de store_variants (con el mayor
+ *    descuento vigente), envío de Configuración, forma de pago, verifica
+ *    stock. El total lo calcula la base.
+ * 4. Crea el pago con lo GUARDADO en el pedido: payment intent de Getnet o
+ *    preferencia de Mercado Pago (1 pago: máximo 1 cuota; cuotas: las elegidas).
+ *    Si Getnet no responde y el respaldo está prendido, el MISMO pedido pasa a
+ *    Mercado Pago (se cambia payment_provider antes de crear la preferencia).
+ * 5. Devuelve el link de pago; el navegador redirige.
  *
  * El pago NO se confirma acá ni al volver: solo el webhook del proveedor
  * (src/app/api/getnet/webhook o src/app/api/mercadopago/webhook) lo
- * confirma y descuenta stock.
+ * confirma y descuenta stock, y cada uno solo los pedidos de su proveedor.
  */
 export async function startCheckout(input: unknown): Promise<CheckoutResult> {
-  const provider = paymentProvider();
-  // Sin credenciales: no se crea ningún pedido; se ofrece WhatsApp.
-  if (!onlinePaymentsAvailable()) {
-    console.warn(`[checkout] pagos online no disponibles: faltan credenciales de ${provider}`);
+  const settings = await getStoreSettings();
+  const availability = paymentAvailability(settings);
+  // Sin ninguna forma de pago disponible: no se crea ningún pedido; se ofrece WhatsApp.
+  if (availablePlans(availability).length === 0) {
+    console.warn("[checkout] pagos online no disponibles: faltan credenciales de Mercado Pago y Getnet");
     return { ok: false, error: PAYMENTS_UNAVAILABLE_MESSAGE, paymentsUnavailable: true };
   }
 
-  const requireBilling = paymentCopy(provider).requiresBilling;
+  const plan: PaymentPlan = planPeek.safeParse(input).data?.paymentPlan ?? "single";
+  const provider = providerFor(plan, availability);
+  if (!provider) {
+    // Esa forma de pago ya no está (por ejemplo, se apagaron las cuotas).
+    return { ok: false, planChanged: true, error: INSTALLMENTS_UNAVAILABLE_MESSAGE };
+  }
+
+  const requireBilling = provider === "getnet";
   const parsed = checkoutSchemaFor(requireBilling).safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "Revisá los datos marcados.", fieldErrors: fieldErrorsFrom(parsed.error) };
@@ -93,7 +112,6 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   }
   const supabase = createAdminClient();
   const couponCode = data.couponCode || null;
-  const plan = data.paymentPlan ?? "single";
 
   // Con cupón, el pago también cuenta como intento: si no, se podrían
   // probar códigos al azar directo desde "Pagar".
@@ -180,11 +198,38 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
 
   const returnUrl = `${base}${orderPath(orderId, token)}`;
   const orderUrl = orderPath(orderId, token);
+  const start = { supabase, orderId, orderNumber, orderUrl, returnUrl, data };
 
   if (provider === "getnet") {
-    return startGetnetPayment({ supabase, orderId, orderNumber, orderUrl, returnUrl, data, billing: billing! });
+    const getnet = await startGetnetPayment({ ...start, billing: billing! });
+    if (getnet.ok || !("getnetFailed" in getnet)) return getnet;
+
+    // Getnet no respondió: con el respaldo prendido, las cuotas van por Mercado Pago.
+    const fallback = installmentsFallback(availability);
+    if (!fallback) return { ok: false, error: GENERIC_ERROR };
+    if (!(await switchProvider(supabase, orderId, fallback))) return { ok: false, error: GENERIC_ERROR };
+    console.warn(`[checkout] Getnet no respondió: pedido #${orderNumber} pasa a Mercado Pago (respaldo de cuotas)`);
   }
-  return startMercadoPagoPayment({ supabase, orderId, orderNumber, orderUrl, returnUrl, notifyBase, data });
+  return startMercadoPagoPayment({ ...start, notifyBase });
+}
+
+/**
+ * Cambia el proveedor de un pedido que todavía no se pagó (respaldo de
+ * cuotas). El webhook de cada proveedor solo confirma los pedidos que son
+ * suyos, así que esto tiene que pasar ANTES de crear la preferencia.
+ */
+async function switchProvider(supabase: AdminClient, orderId: string, provider: PaymentProvider): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("orders")
+    .update({ payment_provider: provider, payment_method: provider })
+    .eq("id", orderId)
+    .eq("payment_status", "pending")
+    .select("id");
+  if (error || !data?.length) {
+    console.error("[checkout] no se pudo pasar el pedido a", provider, orderId, error?.code);
+    return false;
+  }
+  return true;
 }
 
 type PaymentStart = {
@@ -210,11 +255,18 @@ async function startGetnetPayment({
   returnUrl,
   data,
   billing,
-}: PaymentStart & { billing: NonNullable<ReturnType<typeof billingFrom>> }): Promise<CheckoutResult> {
+}: PaymentStart & { billing: NonNullable<ReturnType<typeof billingFrom>> }): Promise<
+  CheckoutResult | { ok: false; error: string; getnetFailed: true }
+> {
   // El total que se cobra es el GUARDADO en el pedido (lo calculó la base):
-  // en cuotas ya es el precio de lista. La CANTIDAD de cuotas todavía no se
-  // manda: TODO(Getnet) installmentsForIntent() en src/lib/payments/getnet.ts.
-  const { data: order } = await supabase.from("orders").select("total").eq("id", orderId).single();
+  // en cuotas ya es el precio de lista. La CANTIDAD de cuotas va con
+  // installmentsForIntent() (src/lib/payments/getnet.ts), que todavía no manda
+  // nada: el formato está A CONFIRMAR con Getnet.
+  const { data: order } = await supabase
+    .from("orders")
+    .select("total, payment_plan, installments")
+    .eq("id", orderId)
+    .single();
   if (!order) {
     console.error("[checkout] no se pudo releer el pedido", orderId);
     return { ok: false, error: GENERIC_ERROR };
@@ -233,6 +285,10 @@ async function startGetnetPayment({
       billing: { street: billing.street, number: billing.number, postalCode: billing.postalCode },
       ...(canReturn ? { successUrl: returnUrl, errorUrl: returnUrl } : {}),
       expiresIn: GETNET_INTENT_EXPIRES,
+      plan: {
+        paymentPlan: order.payment_plan === "installments" ? "installments" : "single",
+        installments: order.installments,
+      },
     });
 
     const { error } = await supabase
@@ -251,13 +307,14 @@ async function startGetnetPayment({
     }
     return { ok: true, redirectUrl: intent.redirectUrl, orderUrl };
   } catch (e) {
+    // Getnet no respondió o rechazó el intent: startCheckout decide si va el respaldo.
     console.error("[checkout] getnet", e instanceof Error ? e.message : "error");
-    return { ok: false, error: GENERIC_ERROR };
+    return { ok: false, error: GENERIC_ERROR, getnetFailed: true };
   }
 }
 
 // ---------------------------------------------------------------------------
-// Mercado Pago (Checkout Pro) — apagado con PAYMENT_PROVIDER=getnet
+// Mercado Pago (Checkout Pro): 1 pago (máximo 1 cuota) y respaldo de cuotas
 // ---------------------------------------------------------------------------
 
 async function startMercadoPagoPayment({
@@ -271,7 +328,11 @@ async function startMercadoPagoPayment({
 }: PaymentStart & { notifyBase: string }): Promise<CheckoutResult> {
   // ---- Lo guardado en el pedido (precios y envío "congelados") -----
   const [{ data: order }, { data: items }] = await Promise.all([
-    supabase.from("orders").select("shipping_cost, discount_total, coupon_code, total").eq("id", orderId).single(),
+    supabase
+      .from("orders")
+      .select("shipping_cost, discount_total, coupon_code, total, payment_plan, installments")
+      .eq("id", orderId)
+      .single(),
     supabase
       .from("order_items")
       .select("id, product_name, variant_label, unit_price, quantity")
@@ -309,36 +370,28 @@ async function startMercadoPagoPayment({
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PREFERENCE_TTL_MS);
 
-  // Con cupón: Mercado Pago no acepta precios negativos (no hay un ítem
-  // "descuento"), así que va UN solo ítem por el total del pedido. Así lo
-  // cobrado coincide exacto con orders.total, que es lo que controla el
-  // webhook (apply_order_payment). Sin cupón, un ítem por producto + envío.
-  const discount = Number(order.discount_total);
-  const preferenceItems: PreferenceInput["items"] =
-    discount > 0
-      ? [
-          {
-            id: "pedido",
-            title: `Compra en Home Deko · Pedido #${orderNumber}`,
-            description: `Incluye el cupón ${order.coupon_code ?? ""}`.trim(),
-            quantity: 1,
-            unit_price: Number(order.total),
-          },
-        ]
-      : [
-          ...items.map((i) => ({
-            id: i.id,
-            title: (i.variant_label ? `${i.product_name} (${i.variant_label})` : i.product_name).slice(0, 250),
-            quantity: i.quantity,
-            unit_price: Number(i.unit_price),
-          })),
-          ...(Number(order.shipping_cost) > 0
-            ? [{ id: "envio", title: "Envío a domicilio", quantity: 1, unit_price: Number(order.shipping_cost) }]
-            : []),
-        ];
+  // Ítems y cuotas con lo GUARDADO (src/lib/payments/mp-preference.ts): la
+  // suma es exactamente orders.total, lo que controla el webhook.
+  const plan: PaymentPlan = order.payment_plan === "installments" ? "installments" : "single";
+  const items_ = preferenceItems(
+    {
+      orderNumber,
+      total: Number(order.total),
+      shippingCost: Number(order.shipping_cost),
+      discountTotal: Number(order.discount_total),
+      couponCode: order.coupon_code,
+    },
+    items.map((i) => ({
+      id: i.id,
+      productName: i.product_name,
+      variantLabel: i.variant_label,
+      unitPrice: Number(i.unit_price),
+      quantity: i.quantity,
+    })),
+  );
 
   const preference: PreferenceInput = {
-    items: preferenceItems,
+    items: items_,
     // Con credenciales de PRUEBA no se manda el email: si es el de una cuenta
     // real de MP, el pago falla con "Una de las partes con la que intentás
     // hacer el pago es de prueba". Sin email, el comprador de prueba se
@@ -358,9 +411,8 @@ async function startMercadoPagoPayment({
     expires: true,
     expiration_date_from: mpDate(now),
     expiration_date_to: mpDate(expiresAt),
-    // Sin pagos en efectivo (Rapipago, Pago Fácil): quedan pendientes días
-    // y agrandan el riesgo de vender dos veces la última unidad.
-    payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }] },
+    // Sin efectivo; 1 pago → máximo 1 cuota; cuotas → las elegidas.
+    payment_methods: preferencePaymentMethods(plan, order.installments),
     metadata: { order_number: orderNumber },
   };
 

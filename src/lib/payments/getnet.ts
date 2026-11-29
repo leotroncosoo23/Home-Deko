@@ -189,6 +189,8 @@ export type PaymentIntentInput = {
   errorUrl?: string;
   /** "2h" (formato de la doc). Sin esto, el intent no vence. */
   expiresIn?: string;
+  /** Forma de pago guardada en el pedido (ver installmentsForIntent). */
+  plan?: { paymentPlan: "single" | "installments"; installments: number | null };
 };
 
 const intentResponse = z.object({
@@ -245,23 +247,25 @@ export function buildIntentBody(input: PaymentIntentInput) {
         }
       : {}),
     ...(input.expiresIn ? { expires_at: input.expiresIn } : {}),
+    ...(input.plan ? installmentsForIntent(input.plan) : {}),
   };
 }
 
 /**
- * CUOTAS (preparado, TODAVÍA NO SE USA).
+ * CUOTAS (conectado, pero TODAVÍA NO MANDA NADA).
  *
- * Desde checkout-cuotas el pedido guarda la forma de pago (orders.payment_plan
- * e installments) y create_order ya calcula el total de cuotas (precio de
- * lista). Hoy createPaymentIntent manda SOLO el total del pedido: el cliente
- * elige las cuotas en la pantalla de Getnet.
+ * Desde pagos-y-descuento-general, Getnet cobra las CUOTAS (1 pago va por
+ * Mercado Pago). El pedido guarda la forma de pago (orders.payment_plan e
+ * installments) y create_order ya calcula el total de cuotas (precio de
+ * lista). buildIntentBody ya suma lo que devuelva esta función; hoy devuelve
+ * {} y el cliente elige las cuotas en la pantalla de Getnet (el monto igual
+ * es el de lista).
  *
- * TODO(Getnet): cuando confirmemos con Getnet el formato para fijar la
- * cantidad de cuotas del intent (nombre del campo, si va dentro de "payment",
- * si exige plan sin interés acordado, qué pasa si el cliente elige otra
- * cantidad), devolver acá el fragmento y sumarlo en buildIntentBody:
- *   ...installmentsForIntent(plan)
- * Hasta entonces, "Cuotas sin interés" queda APAGADO en Configuración.
+ * TODO(Getnet): cuando Getnet confirme el formato para fijar la cantidad de
+ * cuotas del intent (nombre del campo, si va dentro de "payment", si exige
+ * plan sin interés acordado, qué pasa si el cliente elige otra cantidad),
+ * devolver acá el fragmento. Hasta entonces, "Cuotas sin interés" queda
+ * APAGADO en Configuración.
  */
 export function installmentsForIntent(plan: {
   paymentPlan: "single" | "installments";

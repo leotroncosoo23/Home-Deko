@@ -2,7 +2,15 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { NOMBRE_COMERCIO, SITIO, type DatosComercio } from "@/content/legales";
 import { formatCuit, formatPrice, formatWhatsApp } from "@/lib/format";
-import { paymentCopy } from "@/lib/payments/config";
+import {
+  activeGlobalDiscount,
+  parseDiscountPreview,
+  secondsUntilGlobalDiscountChange,
+  type ActiveGlobalDiscount,
+  type GlobalDiscountSettings,
+} from "@/lib/global-discount";
+import { paymentAvailability, paymentMethodsSentence, processorNames } from "@/lib/payments/config";
+import { providerFor } from "@/lib/payments/routing";
 import { INSTALLMENT_OPTIONS, type InstallmentCount, parsePricingPreview, type PricingSettings } from "@/lib/pricing";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -24,7 +32,7 @@ export const STORE_SETTINGS_TAG = "store-settings";
 
 /** Columnas que se pueden leer desde la tienda (ver el grant en la migración). */
 export const STORE_SETTINGS_COLUMNS =
-  "id, is_launched, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max";
+  "id, is_launched, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
 
 export type StoreSettings = {
   id: string;
@@ -55,6 +63,10 @@ export type StoreSettings = {
   /** Mostrar "hasta N cuotas sin interés" (apagado por defecto). */
   installmentsEnabled: boolean;
   installmentsMax: InstallmentCount;
+  /** Cuotas por Mercado Pago si Getnet no está (solo lo cambia el desarrollador). */
+  installmentsMpFallback: boolean;
+  /** Descuento general (Configuración → Precios). Ver src/lib/global-discount.ts. */
+  globalDiscount: GlobalDiscountSettings;
 };
 
 type Row = {
@@ -76,6 +88,13 @@ type Row = {
   list_surcharge_percent: number;
   installments_enabled: boolean;
   installments_max: number;
+  installments_mp_fallback: boolean;
+  global_discount_enabled: boolean;
+  global_discount_percent: number;
+  global_discount_label: string;
+  global_discount_starts_on: string | null;
+  global_discount_ends_on: string | null;
+  coupons_during_global_discount: boolean;
 };
 
 /** Fila de la base → objeto que usa la app (también lo usa el panel). */
@@ -99,6 +118,15 @@ export function mapStoreSettings(row: Row): StoreSettings {
     listSurchargePercent: Number(row.list_surcharge_percent),
     installmentsEnabled: row.installments_enabled,
     installmentsMax: toInstallmentCount(row.installments_max),
+    installmentsMpFallback: row.installments_mp_fallback,
+    globalDiscount: {
+      enabled: row.global_discount_enabled,
+      percent: Number(row.global_discount_percent),
+      label: row.global_discount_label,
+      startsOn: row.global_discount_starts_on,
+      endsOn: row.global_discount_ends_on,
+      couponsAllowed: row.coupons_during_global_discount,
+    },
   };
 }
 
@@ -135,7 +163,9 @@ export function pricingFrom(s: StoreSettings): PricingSettings {
   if (preview) return preview;
   return {
     listSurchargePercent: s.listSurchargePercent,
-    installmentsEnabled: s.installmentsEnabled,
+    // Las cuotas se anuncian solo si alguien las puede cobrar (Getnet, o
+    // Mercado Pago con el respaldo prendido): ver src/lib/payments/routing.ts.
+    installmentsEnabled: s.installmentsEnabled && providerFor("installments", paymentAvailability(s)) !== null,
     installmentsMax: s.installmentsMax,
   };
 }
@@ -144,6 +174,44 @@ export function pricingFrom(s: StoreSettings): PricingSettings {
 export function pricingPreview(): PricingSettings | null {
   if (process.env.NODE_ENV === "production") return null;
   return parsePricingPreview(process.env.PRICING_PREVIEW);
+}
+
+// ---------------------------------------------------------------------------
+// Descuento general
+// ---------------------------------------------------------------------------
+
+/**
+ * El descuento general vigente hoy, o null.
+ *
+ * Solo en desarrollo: DISCOUNT_PREVIEW="20,BLACK FRIDAY" en .env.local lo
+ * simula para ver la tienda sin tocar la configuración real. Ojo: la vista
+ * previa solo cambia lo que se MUESTRA (en local, create_order cobra lo de la
+ * base). En producción se ignora siempre.
+ */
+export function globalDiscountFrom(s: StoreSettings, today?: string): ActiveGlobalDiscount | null {
+  return discountPreview() ?? activeGlobalDiscount(s.globalDiscount, today);
+}
+
+/** DISCOUNT_PREVIEW (solo fuera de producción), o null. */
+export function discountPreview(): ActiveGlobalDiscount | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return parseDiscountPreview(process.env.DISCOUNT_PREVIEW);
+}
+
+/** Lo más que se cachea un dato con precios (una hora: las ofertas con fecha). */
+const PRICE_CACHE_MAX_S = 60 * 60;
+
+/**
+ * Duración de la caché de lo que muestra PRECIOS (catálogo, inicio, producto),
+ * para usar con cacheLife() dentro de una función "use cache": como siempre,
+ * una hora (las ofertas con fecha empiezan y terminan solas), pero si el
+ * descuento general empieza o termina antes, vence justo a esa medianoche.
+ */
+export async function priceCacheLife(): Promise<{ stale: number; revalidate: number; expire: number }> {
+  const s = await getStoreSettings();
+  const seconds = Math.min(PRICE_CACHE_MAX_S, secondsUntilGlobalDiscountChange(s.globalDiscount) ?? PRICE_CACHE_MAX_S);
+  // revalidate = expire: al llegar la hora no se sirve la versión vieja ni una vez.
+  return { stale: Math.min(300, seconds), revalidate: seconds, expire: seconds };
 }
 
 // ---------------------------------------------------------------------------
@@ -170,8 +238,8 @@ export function datosComercio(s: StoreSettings): DatosComercio {
     envioDomicilio: formatPrice(s.shippingCost),
     // Opcional (no es un dato legal obligatorio): vacío = la frase no aparece.
     despacho: s.dispatchTime.trim(),
-    // Medio de pago activo (PAYMENT_PROVIDER): "Getnet" o "Mercado Pago".
-    procesador: paymentCopy().name,
+    // Quién procesa los pagos: "Mercado Pago", "Getnet" o los dos.
+    procesador: processorNames(),
   };
 }
 
@@ -193,9 +261,9 @@ export type DatosTienda = {
   whatsapp: { numero: string; href: string } | null;
   instagram: { usuario: string; href: string } | null;
   tiktok: { usuario: string; href: string } | null;
-  /** Medio de pago activo: "Getnet" o "Mercado Pago". */
+  /** Quién procesa los pagos: "Mercado Pago", "Getnet" o "Mercado Pago o Getnet". */
   procesador: string;
-  /** Frase sobre las cuotas (paymentCopy().installments). */
+  /** Frase sobre 1 pago y cuotas (paymentMethodsSentence()). */
   cuotas: string;
 };
 
@@ -207,8 +275,8 @@ export function datosTienda(s: StoreSettings, mensajeWhatsApp?: string): DatosTi
     direccion: s.storeAddress.trim() || null,
     horarios: s.storeHours.trim() || null,
     cambiosDias: s.exchangeDays,
-    procesador: paymentCopy().name,
-    cuotas: paymentCopy().installments,
+    procesador: processorNames(),
+    cuotas: paymentMethodsSentence(),
     email: s.contactEmail.trim() || null,
     whatsapp: whatsapp ? { numero: formatWhatsApp(s.whatsapp), href: whatsapp } : null,
     instagram: s.instagram

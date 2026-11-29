@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseInteger, parseMoney } from "@/lib/format";
+import { GLOBAL_DISCOUNT_LABEL_MAX, GLOBAL_DISCOUNT_MAX, GLOBAL_DISCOUNT_MIN } from "@/lib/global-discount";
 import { INSTALLMENT_OPTIONS, type InstallmentCount } from "@/lib/pricing";
 
 /**
@@ -33,6 +34,12 @@ export const SETTINGS_FIELDS = [
   "listSurchargePercent",
   "installmentsEnabled",
   "installmentsMax",
+  "globalDiscountEnabled",
+  "globalDiscountPercent",
+  "globalDiscountLabel",
+  "globalDiscountStartsOn",
+  "globalDiscountEndsOn",
+  "couponsDuringGlobalDiscount",
 ] as const;
 
 export type SettingsField = (typeof SETTINGS_FIELDS)[number];
@@ -69,6 +76,15 @@ export function isValidCuit(digits: string) {
 
 const optionalText = (max: number) =>
   z.string().trim().max(max, `Máximo ${max} caracteres.`);
+
+/** Día opcional del selector de fecha ("AAAA-MM-DD"); vacío = sin fecha (null). */
+const optionalDay = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))), {
+    message: "Elegí una fecha válida.",
+  })
+  .transform((v) => v || null);
 
 export const settingsSchema = z.object({
   whatsapp: z
@@ -148,6 +164,25 @@ export const settingsSchema = z.object({
       message: "Elegí 3, 6, 9 o 12 cuotas.",
     })
     .transform((v) => v as InstallmentCount),
+  // ---- Descuento general (src/lib/global-discount.ts) ----
+  globalDiscountEnabled: z.string().transform((v) => v === "true"),
+  globalDiscountPercent: z
+    .string()
+    .transform((v) => parseInteger(v.replace("%", "")))
+    .refine((v) => v !== null && !Number.isNaN(v) && v >= GLOBAL_DISCOUNT_MIN && v <= GLOBAL_DISCOUNT_MAX, {
+      message: `Escribí un porcentaje entero entre ${GLOBAL_DISCOUNT_MIN} y ${GLOBAL_DISCOUNT_MAX} (ej.: 20).`,
+    })
+    .transform((v) => v as number),
+  // Se guarda tal cual la escriben, sin espacios de más ("BLACK FRIDAY", "Aniversario").
+  globalDiscountLabel: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .refine((v) => v.length <= GLOBAL_DISCOUNT_LABEL_MAX, {
+      message: `Máximo ${GLOBAL_DISCOUNT_LABEL_MAX} caracteres (ej.: BLACK FRIDAY).`,
+    }),
+  globalDiscountStartsOn: optionalDay,
+  globalDiscountEndsOn: optionalDay,
+  couponsDuringGlobalDiscount: z.string().transform((v) => v === "true"),
 });
 
 export type SettingsValues = z.output<typeof settingsSchema>;
@@ -201,6 +236,14 @@ export function validateSettings(
   if (isLaunched) {
     for (const { field, label } of missingForLaunch(input)) {
       fieldErrors[field] ??= `${label}: es obligatorio mientras la tienda está lanzada.`;
+    }
+  }
+
+  // Descuento general: "hasta" no puede ser antes de "desde" (igual que el check de la base).
+  if (result.success) {
+    const { globalDiscountStartsOn: from, globalDiscountEndsOn: to } = result.data;
+    if (from && to && to < from) {
+      fieldErrors.globalDiscountEndsOn ??= "La fecha de fin tiene que ser igual o posterior a la de inicio.";
     }
   }
 

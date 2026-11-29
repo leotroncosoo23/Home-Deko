@@ -1,5 +1,6 @@
 import { cn } from "cn";
 import { formatPrice } from "@/lib/format";
+import { percentOffLabel } from "@/lib/global-discount";
 import { DEFAULT_PRICING, getPrices, type Prices, type PricingSettings } from "@/lib/pricing";
 
 /**
@@ -12,7 +13,8 @@ import { DEFAULT_PRICING, getPrices, type Prices, type PricingSettings } from "@
  *              Hasta 12 cuotas sin interés de $ 3.926,67
  *   product  página del producto: lo mismo, más grande, con "-10% OFF" (badge)
  *   cart     línea del carrito / resumen del checkout: contado × cantidad y,
- *            si hay oferta, el tachado debajo. Sin segunda línea.
+ *            si hay descuento, el tachado y la etiqueta ("-10% OFF" o
+ *            "-20% · BLACK FRIDAY") debajo. Sin segunda línea.
  *   total    debajo del total: "o hasta 6 cuotas sin interés de $ 9.920"
  *
  * Debajo del precio (card y product), chico y gris:
@@ -32,6 +34,7 @@ export function PriceBlock({
   qty = 1,
   from = false,
   badge,
+  tag,
   className,
 }: {
   prices: Prices;
@@ -44,6 +47,8 @@ export function PriceBlock({
   from?: boolean;
   /** Solo "product": la etiqueta "-10% OFF" al lado del tachado. */
   badge?: React.ReactNode;
+  /** Solo "cart": el descuento de la línea, debajo del tachado (lineDiscountTag()). */
+  tag?: string | null;
   className?: string;
 }) {
   if (variant === "total") {
@@ -60,6 +65,8 @@ export function PriceBlock({
             {formatPrice(prices.contadoSinOferta * qty)}
           </span>
         )}
+        {/* El descuento de la línea: "-10% OFF" o "-20% · BLACK FRIDAY" */}
+        {prices.oferta && tag && <span className="text-[11px] font-semibold text-brand">{tag}</span>}
       </p>
     );
   }
@@ -157,6 +164,16 @@ function SecondLine({
 /** Una línea del carrito (unitPrice = contado, unitPriceBefore = sin oferta) para <PriceBlock variant="cart">. */
 export function linePrices(line: { unitPrice: number; unitPriceBefore: number | null }): Prices {
   return getPrices({ price: line.unitPriceBefore ?? line.unitPrice, finalPrice: line.unitPrice }, DEFAULT_PRICING);
+}
+
+/** El descuento de una línea del carrito: "-10% OFF", "-20% · BLACK FRIDAY" o null. */
+export function lineDiscountTag(line: {
+  unitPrice: number;
+  unitPriceBefore: number | null;
+  discountLabel: string | null;
+}): string | null {
+  const p = linePrices(line);
+  return p.oferta && p.ofertaPercent ? percentOffLabel(p.ofertaPercent, line.discountLabel) : null;
 }
 
 /** Un total (carrito, checkout) en la forma que espera <PriceBlock variant="total">. */

@@ -2,6 +2,7 @@
  * Tipos compartidos entre el servidor (data.ts, actions.ts) y los
  * componentes del navegador. No importa nada del servidor.
  */
+import type { GlobalDiscountSettings } from "@/lib/global-discount";
 import type { InstallmentCount } from "@/lib/pricing";
 import type { SettingsField } from "./schema";
 
@@ -24,6 +25,10 @@ export type AdminSettings = {
   listSurchargePercent: number;
   installmentsEnabled: boolean;
   installmentsMax: InstallmentCount;
+  /** Respaldo de cuotas por Mercado Pago (tarjeta "Pagos", solo desarrollador). */
+  installmentsMpFallback: boolean;
+  /** Descuento general (Precios). */
+  globalDiscount: GlobalDiscountSettings;
 };
 
 /** Lo que devuelve cada Server Action: o salió bien, o un mensaje claro. */

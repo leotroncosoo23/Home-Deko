@@ -4,6 +4,11 @@ import { trackingFor, type Tracking } from "@/lib/carriers";
 import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { titleCase } from "@/lib/format";
 import { paymentPlanLabel } from "@/lib/pricing";
+
+/** "Mercado Pago" / "Getnet" (lo guardado en orders.payment_provider). */
+function providerLabel(provider: string): string {
+  return provider === "getnet" ? "Getnet" : "Mercado Pago";
+}
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { cleanSearch, PAGE_SIZE, searchNumber, type ListParams } from "./list-params";
@@ -32,6 +37,8 @@ export type OrderRow = {
   total: number;
   /** "1 pago" o "6 cuotas". */
   paymentPlan: string;
+  /** Quién cobra: "Mercado Pago" o "Getnet". */
+  provider: string;
   units: number;
   paymentStatus: PaymentStatus;
   fulfillmentStatus: FulfillmentStatus;
@@ -44,7 +51,7 @@ export type OrderRow = {
 export type OrdersPage = { items: OrderRow[]; total: number; page: number; pageCount: number };
 
 const LIST_COLUMNS =
-  "id, order_number, created_at, customer_name, customer_email, customer_phone, delivery_method, ship_city, ship_province, total, payment_plan, installments, payment_status, fulfillment_status, stock_issue, needs_review, review_reason, carrier, carrier_name, tracking_code, tracking_url, order_items(quantity)";
+  "id, order_number, created_at, customer_name, customer_email, customer_phone, delivery_method, ship_city, ship_province, total, payment_provider, payment_plan, installments, payment_status, fulfillment_status, stock_issue, needs_review, review_reason, carrier, carrier_name, tracking_code, tracking_url, order_items(quantity)";
 
 export async function getOrders(params: ListParams): Promise<OrdersPage> {
   await requireAdmin();
@@ -132,6 +139,7 @@ export async function getOrders(params: ListParams): Promise<OrdersPage> {
       place: o.ship_city ? `${titleCase(o.ship_city)}, ${titleCase(o.ship_province)}` : null,
       total: Number(o.total),
       paymentPlan: paymentPlanLabel(o.payment_plan, o.installments),
+      provider: providerLabel(o.payment_provider),
       units: o.order_items.reduce((sum, i) => sum + i.quantity, 0),
       paymentStatus: o.payment_status,
       fulfillmentStatus: o.fulfillment_status,

@@ -7,11 +7,12 @@ import { AlertCircle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { getCartLines } from "@/app/(tienda)/actions";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { productCountLabel, type CartData, type CartItem, type CartLine } from "@/lib/cart";
+import { globalDiscountCouponNotice } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import { cartTotals, DEFAULT_PRICING } from "@/lib/pricing";
 import { ALL_PRODUCTS_LINK, CHECKOUT_PATH, productHref } from "@/lib/store-nav";
 import { cn } from "@/lib/utils";
-import { linePrices, PriceBlock, totalPrices } from "../price-block";
+import { lineDiscountTag, linePrices, PriceBlock, totalPrices } from "../price-block";
 import { getCartSnapshot, removeCartItem, replaceCart, setCartItemQty } from "./cart-store";
 
 /**
@@ -156,6 +157,11 @@ export function CartSheet({
                   </dd>
                 </div>
                 <p className="text-xs text-muted-foreground">Elegís cómo recibirlo al finalizar la compra.</p>
+                {data?.globalDiscount && !data.globalDiscount.couponsAllowed && (
+                  <p className="rounded-lg bg-brand-soft/60 px-3 py-2 text-xs text-brand-hover">
+                    {globalDiscountCouponNotice(data.globalDiscount)}
+                  </p>
+                )}
               </dl>
               <Link
                 href={CHECKOUT_PATH}
@@ -299,7 +305,13 @@ function CartLineRow({ line, onNavigate }: { line: CartLine; onNavigate: () => v
             </div>
             {atMax && line.maxQty > 1 && <p className="text-xs text-muted-foreground">No hay más unidades</p>}
           </div>
-          <PriceBlock variant="cart" prices={linePrices(line)} qty={line.qty} className="ml-auto" />
+          <PriceBlock
+            variant="cart"
+            prices={linePrices(line)}
+            qty={line.qty}
+            tag={lineDiscountTag(line)}
+            className="ml-auto"
+          />
         </div>
       </div>
     </li>

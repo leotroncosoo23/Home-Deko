@@ -1,6 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CUSTOMER, consoleText, intentResponse, stubGetnetEnv, TEST_ENV, tokenResponse } from "@/test/getnet-fixtures";
-import { getnetConfig, GETNET_HOSTS, missingGetnetVars, onlinePaymentsAvailable, paymentProvider } from "./config";
+import {
+  getnetConfig,
+  getnetConfigured,
+  GETNET_HOSTS,
+  mercadoPagoConfigured,
+  missingGetnetVars,
+  missingMercadoPagoVars,
+  paymentAvailability,
+} from "./config";
 import {
   buildIntentBody,
   createPaymentIntent,
@@ -24,7 +32,8 @@ let logs: ReturnType<typeof vi.spyOn>[];
 beforeEach(() => {
   resetGetnetTokenCache();
   stubGetnetEnv(vi.stubEnv);
-  vi.stubEnv("PAYMENT_PROVIDER", "");
+  vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "TEST-prueba");
+  vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "prueba-secreto");
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
   logs = [
@@ -50,12 +59,21 @@ const intentInput = {
 };
 
 describe("config", () => {
-  it("usa Getnet por defecto y Mercado Pago solo si se pide", () => {
-    expect(paymentProvider()).toBe("getnet");
-    vi.stubEnv("PAYMENT_PROVIDER", "mercadopago");
-    expect(paymentProvider()).toBe("mercadopago");
-    vi.stubEnv("PAYMENT_PROVIDER", "cualquier-cosa");
-    expect(paymentProvider()).toBe("getnet");
+  it("los dos proveedores activos a la vez, cada uno con sus credenciales", () => {
+    expect(getnetConfigured()).toBe(true);
+    expect(mercadoPagoConfigured()).toBe(true);
+    expect(paymentAvailability({ installmentsEnabled: true, installmentsMpFallback: false })).toEqual({
+      mercadopago: true,
+      getnet: true,
+      mpFallbackForInstallments: false,
+      installmentsEnabled: true,
+    });
+  });
+
+  it("sin el secreto del webhook, Mercado Pago no cuenta como configurado (y dice qué falta)", () => {
+    vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "");
+    expect(mercadoPagoConfigured()).toBe(false);
+    expect(missingMercadoPagoVars()).toEqual(["MERCADOPAGO_WEBHOOK_SECRET"]);
   });
 
   it("arma la config del ambiente con la URL de la doc", () => {
@@ -67,7 +85,7 @@ describe("config", () => {
   it("sin credenciales: no hay config ni pagos online, y dice qué falta (sin valores)", () => {
     vi.stubEnv("GETNET_CLIENT_SECRET", "");
     expect(getnetConfig()).toBeNull();
-    expect(onlinePaymentsAvailable()).toBe(false);
+    expect(getnetConfigured()).toBe(false);
     expect(missingGetnetVars()).toEqual(["GETNET_CLIENT_SECRET"]);
   });
 

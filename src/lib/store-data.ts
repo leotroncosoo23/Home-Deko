@@ -7,7 +7,9 @@ import type { Database } from "@/lib/database.types";
 import { STORE_ANNOUNCEMENTS_TAG, STORE_BANNERS_TAG, STORE_CATEGORIES_TAG, STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { BEST_SELLERS_MIN, pickBestSellersOrFeatured, rankBestSellers } from "@/lib/best-sellers";
 import { storeTree, type CategoryTreeNode } from "@/lib/categories";
+import { withGlobalDiscount } from "@/lib/global-discount";
 import { publicImageUrl } from "@/lib/storage";
+import { discountPreview, priceCacheLife } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -20,7 +22,11 @@ import { createPublicClient } from "@/lib/supabase/public";
  *     etiqueta que corresponde (src/lib/store-cache.ts).
  *   - Lo que depende de la HORA se renueva solo con cacheLife:
  *       banner     → cada minuto ("minutes"): se prende y se apaga solo según sus fechas.
- *       productos  → cada hora ("hours"): los descuentos con fecha empiezan y terminan solos.
+ *       productos  → cada hora (priceCacheLife()): los descuentos con fecha empiezan y
+ *                    terminan solos; si el DESCUENTO GENERAL empieza o termina antes,
+ *                    vence justo a esa medianoche de Argentina.
+ *     Como priceCacheLife() lee la configuración, guardar Configuración también
+ *     renueva los productos (la etiqueta "store-settings" se hereda).
  *
  * Si una consulta falla, se tira un error (no se guarda en caché un dato vacío).
  */
@@ -107,6 +113,11 @@ export type StoreProduct = {
   discountPercent: number | null;
   /** Las variantes ahorran distinto % (descuento de monto fijo) → "Hasta -20%". */
   discountPercentVaries: boolean;
+  /**
+   * Etiqueta del DESCUENTO GENERAL ("BLACK FRIDAY") si es el que se aplica a
+   * este precio; null si es la oferta del producto o no tiene etiqueta.
+   */
+  discountLabel: string | null;
   /** Quedan 1 o 2 unidades en total → "¡Últimas unidades!". */
   fewLeft: boolean;
   /** Cuántas variantes activas tiene (botón rápido: 1 → "Agregar", más → "Ver opciones"). */
@@ -116,7 +127,7 @@ export type StoreProduct = {
 };
 
 export const STORE_PRODUCT_COLUMNS =
-  "id, name, slug, status, min_price, final_min_price, discount_active, has_price_range, in_stock, primary_image_path, primary_image_alt, secondary_image_path, discount_percent_max, discount_percent_min, few_left, variant_count, single_variant_id";
+  "id, name, slug, status, min_price, final_min_price, discount_active, has_price_range, in_stock, primary_image_path, primary_image_alt, secondary_image_path, discount_percent_max, discount_percent_min, few_left, variant_count, single_variant_id, discount_source, discount_label";
 
 type StoreProductRow = {
   id: string | null;
@@ -136,10 +147,17 @@ type StoreProductRow = {
   few_left: boolean | null;
   variant_count: number | null;
   single_variant_id: string | null;
+  discount_source: string | null;
+  discount_label: string | null;
 };
 
 /** Fila de la vista → producto para la tarjeta. */
 export function toStoreProduct(p: StoreProductRow): StoreProduct {
+  const product = mapStoreProduct(p);
+  return applyDiscountPreview(product);
+}
+
+function mapStoreProduct(p: StoreProductRow): StoreProduct {
   const price = Number(p.min_price ?? 0);
   return {
     id: p.id ?? "",
@@ -160,10 +178,43 @@ export function toStoreProduct(p: StoreProductRow): StoreProduct {
       p.discount_percent_max != null &&
       p.discount_percent_min != null &&
       p.discount_percent_max !== p.discount_percent_min,
+    discountLabel: p.discount_source === "global" ? p.discount_label : null,
     fewLeft: Boolean(p.few_left) && Boolean(p.in_stock),
     variantCount: p.variant_count ?? 0,
     singleVariantId: p.single_variant_id,
   };
+}
+
+/**
+ * Solo en desarrollo, con DISCOUNT_PREVIEW: aplica el descuento general
+ * simulado a lo que vino de la base (misma regla: gana el mayor descuento).
+ * Sin vista previa no toca nada (la base ya aplicó el descuento real).
+ */
+function applyDiscountPreview(product: StoreProduct): StoreProduct {
+  const preview = discountPreview();
+  if (!preview) return product;
+  const { finalPrice, source } = withGlobalDiscount(product, preview.percent);
+  if (source !== "global") return product;
+  return {
+    ...product,
+    finalPrice,
+    discountActive: true,
+    discountPercent: product.price > 0 ? Math.round((100 * (product.price - finalPrice)) / product.price) : null,
+    discountPercentVaries: false,
+    discountLabel: preview.label,
+  };
+}
+
+/** Lo mismo para una variante (página de producto y carrito). */
+export function previewVariantPrice(v: {
+  price: number;
+  finalPrice: number;
+  discountLabel: string | null;
+}): { finalPrice: number; discountLabel: string | null } {
+  const preview = discountPreview();
+  if (!preview) return { finalPrice: v.finalPrice, discountLabel: v.discountLabel };
+  const r = withGlobalDiscount(v, preview.percent);
+  return r.source === "global" ? { finalPrice: r.finalPrice, discountLabel: preview.label } : v;
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +232,7 @@ export const HOME_STRIP_LIMIT = 8;
 export async function getNewArrivals(): Promise<StoreProduct[]> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  cacheLife("hours");
+  cacheLife(await priceCacheLife());
 
   const { data, error } = await createPublicClient()
     .from("store_products")
@@ -199,8 +250,8 @@ export async function getNewArrivals(): Promise<StoreProduct[]> {
 export async function getOnSaleProducts(): Promise<StoreProduct[]> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  // Cada hora: los descuentos con fecha empiezan y terminan solos.
-  cacheLife("hours");
+  // Cada hora: los descuentos con fecha empiezan y terminan solos (el general, a su medianoche).
+  cacheLife(await priceCacheLife());
 
   const { data, error } = await createPublicClient()
     .from("store_products")
@@ -284,7 +335,7 @@ async function getSoldProductRanking(): Promise<string[] | null> {
 async function getProductsInSalesOrder(rankedIds: string[]): Promise<StoreProduct[] | null> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  cacheLife("hours");
+  cacheLife(await priceCacheLife());
 
   try {
     const { data, error } = await createPublicClient()
@@ -305,7 +356,7 @@ async function getProductsInSalesOrder(rankedIds: string[]): Promise<StoreProduc
 async function getFeaturedInStock(): Promise<StoreProduct[]> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  cacheLife("hours");
+  cacheLife(await priceCacheLife());
 
   const { data, error } = await createPublicClient()
     .from("store_products")
@@ -399,7 +450,7 @@ export async function queryCatalog(
 export async function getPublishedCatalog(q: CatalogQuery): Promise<CatalogResult> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  cacheLife("hours");
+  cacheLife(await priceCacheLife());
 
   return queryCatalog(createPublicClient(), q);
 }
@@ -435,6 +486,8 @@ export type ProductVariant = {
   price: number;
   /** A pagar hoy (con el descuento vigente). De la vista store_variants. */
   finalPrice: number;
+  /** Etiqueta del descuento general si es el que se aplica ("BLACK FRIDAY"), o null. */
+  discountLabel: string | null;
   /**
    * Unidades disponibles. No se muestra nunca: solo pone el tope del
    * selector de cantidad (el dato ya es público por la API de todos modos).
@@ -495,7 +548,7 @@ export async function queryProduct(
       .order("position"),
     supabase
       .from("store_variants")
-      .select("variant_id, price, final_price, stock, position")
+      .select("variant_id, price, final_price, stock, position, discount_source, discount_label")
       .eq("product_id", productId)
       .order("position"),
     supabase
@@ -543,13 +596,22 @@ export async function queryProduct(
           .map((v) => ({ id: v.id, value: v.value, colorHex: v.color_hex })),
       }))
       .filter((o) => o.values.length > 0),
-    variants: variants.data.map((v) => ({
-      id: v.variant_id ?? "",
-      price: Number(v.price ?? 0),
-      finalPrice: Number(v.final_price ?? v.price ?? 0),
-      stock: v.stock ?? 0,
-      optionValueIds: valuesByVariant.get(v.variant_id ?? "") ?? [],
-    })),
+    variants: variants.data.map((v) => {
+      const price = Number(v.price ?? 0);
+      const shown = previewVariantPrice({
+        price,
+        finalPrice: Number(v.final_price ?? v.price ?? 0),
+        discountLabel: v.discount_source === "global" ? v.discount_label : null,
+      });
+      return {
+        id: v.variant_id ?? "",
+        price,
+        finalPrice: shown.finalPrice,
+        discountLabel: shown.discountLabel,
+        stock: v.stock ?? 0,
+        optionValueIds: valuesByVariant.get(v.variant_id ?? "") ?? [],
+      };
+    }),
     photos: images.data.map((i) => ({
       url: publicImageUrl(i.storage_path),
       alt: i.alt_text,
@@ -562,8 +624,8 @@ export async function queryProduct(
 export async function getPublishedProduct(slug: string): Promise<ProductDetail | null> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  // Cada hora: los descuentos con fecha empiezan y terminan solos.
-  cacheLife("hours");
+  // Cada hora (o a la medianoche en que empieza o termina el descuento general).
+  cacheLife(await priceCacheLife());
 
   return queryProduct(createPublicClient(), slug);
 }
@@ -586,7 +648,7 @@ export const RELATED_LIMIT = 4;
 export async function getRelatedProducts(categoryId: string, excludeId: string): Promise<StoreProduct[]> {
   "use cache";
   cacheTag(STORE_PRODUCTS_TAG);
-  cacheLife("hours");
+  cacheLife(await priceCacheLife());
 
   const { data, error } = await createPublicClient()
     .from("store_products")

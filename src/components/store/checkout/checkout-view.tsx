@@ -81,6 +81,7 @@ export function CheckoutView({ store, account }: { store: StoreInfo; account: Ch
         lines={lines}
         shippingCost={data.shippingCost}
         pricing={data.pricing}
+        globalDiscount={data.globalDiscount}
         store={store}
         account={account}
         onCartChanged={() => setReload((n) => n + 1)}

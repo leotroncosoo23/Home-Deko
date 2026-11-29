@@ -5,12 +5,21 @@ import { PageHeader } from "@/components/admin/page-header";
 import { getNavItem } from "@/components/admin/nav-items";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isDeveloper } from "@/lib/auth";
-import { missingGetnetVars, paymentCopy } from "@/lib/payments/config";
+import {
+  getnetConfigured,
+  mercadoPagoConfigured,
+  missingGetnetVars,
+  missingMercadoPagoVars,
+  paymentAvailability,
+  paymentCopy,
+} from "@/lib/payments/config";
+import { providerFor, type PaymentPlan } from "@/lib/payments/routing";
 import { siteUrl } from "@/lib/site-url";
 import { getSettingsForAdmin } from "./data";
 import { missingForLaunch } from "./schema";
-import { GetnetStatusCard, type GetnetStatus } from "./_components/getnet-status-card";
+import type { AdminSettings } from "./types";
 import { LaunchCard } from "./_components/launch-card";
+import { PaymentsCard, type PaymentsStatus } from "./_components/payments-card";
 import { SettingsForm } from "./_components/settings-form";
 
 const section = getNavItem("/admin/configuracion");
@@ -41,29 +50,51 @@ export default function SettingsPage() {
 async function Settings() {
   const settings = await getSettingsForAdmin();
   // key: después de guardar, el formulario arranca de nuevo con lo guardado
-  // (sin el interruptor, que se guarda por su cuenta).
-  const { isLaunched, ...formSettings } = settings;
+  // (sin los interruptores que se guardan por su cuenta).
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { isLaunched, installmentsMpFallback, ...formSettings } = settings;
   const developer = await isDeveloper();
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <LaunchCard isLaunched={isLaunched} missing={missingForLaunch(settings)} />
       <SettingsForm key={JSON.stringify(formSettings)} settings={settings} />
-      {developer && <GetnetStatusCard status={getnetStatus()} />}
+      {developer && <PaymentsCard status={paymentsStatus(settings)} />}
     </div>
   );
 }
 
 /** Para la tarjeta del desarrollador: solo sí/no y nombres de variables, nunca valores. */
-function getnetStatus(): GetnetStatus {
-  const missing = missingGetnetVars();
-  const env = process.env.GETNET_ENV?.trim();
+function paymentsStatus(settings: AdminSettings): PaymentsStatus {
   const base = siteUrl();
+  const env = process.env.GETNET_ENV?.trim();
+  const availability = paymentAvailability(settings);
+  const who = (plan: PaymentPlan) => {
+    const provider = providerFor(plan, availability);
+    if (provider) return paymentCopy(provider).name;
+    return plan === "installments" && !settings.installmentsEnabled ? "Apagadas en Precios" : "No se ofrece";
+  };
   return {
-    activeProvider: paymentCopy().name,
-    credentialsLoaded: missing.length === 0,
-    missing,
-    env: env === "sandbox" ? "Sandbox (homologación)" : env === "production" ? "Producción" : null,
-    webhookUrl: base ? `${base}/api/getnet/webhook` : null,
+    providers: [
+      {
+        provider: "mercadopago",
+        name: "Mercado Pago",
+        configured: mercadoPagoConfigured(),
+        missing: missingMercadoPagoVars(),
+        env: null,
+        webhookUrl: base ? `${base}/api/mercadopago/webhook` : null,
+      },
+      {
+        provider: "getnet",
+        name: "Getnet",
+        configured: getnetConfigured(),
+        missing: missingGetnetVars(),
+        env: env === "sandbox" ? "Sandbox (homologación)" : env === "production" ? "Producción" : "",
+        webhookUrl: base ? `${base}/api/getnet/webhook` : null,
+      },
+    ],
+    installmentsMpFallback: settings.installmentsMpFallback,
+    installmentsEnabled: settings.installmentsEnabled,
+    summary: { single: who("single"), installments: who("installments") },
   };
 }
 
