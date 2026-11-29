@@ -25,8 +25,8 @@ y que funcione muy bien en celular y en PC.
 - **Tailwind CSS** + **shadcn/ui** para todos los componentes de interfaz.
 - **Supabase**: Postgres, Auth, Storage (imágenes) y RLS. Proyecto en **São Paulo (sa-east-1)**.
 - **Vercel**: funciones en **gru1 (São Paulo)** vía `vercel.json`. Push a `main` = producción; otras ramas = preview.
-- **Pagos**: **Getnet Web Checkout** (por defecto) o **Mercado Pago** Checkout Pro, según `PAYMENT_PROVIDER`.
-  Ver "Pagos con Getnet" más abajo.
+- **Pagos**: los dos activos a la vez, según la forma de pago: **1 pago → Mercado Pago** Checkout Pro (máximo 1 cuota)
+  y **cuotas → Getnet Web Checkout** (respaldo opcional por MP). Ver "Pagos según el plan" más abajo.
 
 ## Estructura general
 - Un solo proyecto Next.js:
@@ -43,6 +43,7 @@ y que funcione muy bien en celular y en PC.
   **Producción: `https://www.homedekotrevelin.com` (con www)**: la versión sin www redirige y Mercado Pago puede no
   seguir el redirect (webhook y regreso del pago).
 - `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` → solo servidor (`src/lib/mercadopago.ts`). Hoy, de PRUEBA.
+  Sin las dos, Mercado Pago cuenta como "no configurado": no se ofrece "1 pago" (ni el respaldo de cuotas).
 - `ORDER_LINK_SECRET` → solo servidor (`src/lib/order-token.ts`). Clave para derivar el link secreto de cada pedido
   (`/pedido/{id}?t=…`). **Obligatoria para el checkout** (sin ella, "No pudimos iniciar el pago" y la consola dice cuál
   falta). Generarla una vez (`openssl rand -base64 32`) y **no cambiarla nunca**: invalidaría los links de todos los pedidos.
@@ -51,14 +52,57 @@ y que funcione muy bien en celular y en PC.
 - `MERCADOPAGO_NOTIFICATION_URL_BASE` → **opcional, solo para probar en local**: URL del túnel (cloudflared) para que el
   webhook llegue a la compu mientras se navega en localhost. En producción no se define (y si estuviera, se ignora:
   `notificationBaseUrl()` en `src/lib/site-url.ts`).
-- `PAYMENT_PROVIDER` → `getnet` (por defecto, si no está) | `mercadopago`. Elige el medio de pago del checkout.
+- `PAYMENT_PROVIDER` → **ya no se usa** (desde `pagos-y-descuento-general`): se puede borrar de Vercel.
 - `GETNET_CLIENT_ID`, `GETNET_CLIENT_SECRET`, `GETNET_ENV` (`sandbox` | `production`), `GETNET_WEBHOOK_USER`,
-  `GETNET_WEBHOOK_PASSWORD` → solo servidor (`src/lib/payments/`). Si falta alguna, el checkout muestra "Los pagos
-  online no están disponibles…" con WhatsApp y no crea pedidos.
+  `GETNET_WEBHOOK_PASSWORD` → solo servidor (`src/lib/payments/`). Si falta alguna, Getnet cuenta como "no
+  configurado": las cuotas no se ofrecen (salvo el respaldo por MP). Sin ningún proveedor, el checkout muestra "Los
+  pagos online no están disponibles…" con WhatsApp y no crea pedidos.
+- `DISCOUNT_PREVIEW` → **opcional, solo en local** (`20,BLACK FRIDAY`): simula un descuento general en lo que se
+  MUESTRA (en producción se ignora). Ver "Descuento general".
 - Plantilla sin valores: `.env.example` (sí se versiona).
 - Nunca leer, mostrar, copiar ni commitear el contenido de `.env.local`.
 
-## Pagos con Getnet (implementado, falta cargar credenciales)
+## Pagos según el plan (rama `pagos-y-descuento-general`, pedido de los dueños)
+- **Regla** (`src/lib/payments/routing.ts`, funciones puras con tests):
+  - **1 pago** (precio contado) → **Mercado Pago**, con `payment_methods.installments = 1` (y `default_installments`)
+    en la preferencia: nadie paga en cuotas al precio de contado.
+  - **Cuotas** (precio de lista) → **Getnet**, con la cantidad elegida (`installmentsForIntent()`, que todavía no
+    manda nada: formato A CONFIRMAR; el monto igual es el de lista).
+  - **Respaldo**: si Getnet no está configurado o no responde al crear el intent, las cuotas van por **Mercado Pago**
+    con `installments` = las elegidas, **solo** con `store_settings.installments_mp_fallback` prendido (apagado por
+    defecto; lo cambia solo el desarrollador en Configuración → Pagos con `set_installments_mp_fallback()`, definer
+    con `is_developer()`, sin grant de update). Activarlo solo si la cuenta de MP de los dueños tiene cuotas sin
+    interés (si no, MP le cobra intereses al cliente).
+  - Lo que no se puede cobrar no se ofrece: sin MP no hay "1 pago"; sin Getnet ni respaldo no hay cuotas (tampoco se
+    anuncian en la tienda: `pricingFrom()` apaga `installmentsEnabled`). Sin ninguna opción: mensaje de WhatsApp.
+- `orders.payment_provider` (`mercadopago | getnet`, desde `20261205000002`) + `payment_plan` + `installments`.
+  `startCheckout` elige el proveedor ANTES de validar (Getnet pide DNI y facturación) y lo manda a `create_order`. Si
+  Getnet falla y hay respaldo, el MISMO pedido pasa a MP (`switchProvider`: update de `payment_provider` y
+  `payment_method`, solo si sigue `pending`) antes de crear la preferencia.
+- **Webhooks**: los dos activos. Cada uno pasa su `p_provider` a `apply_order_payment`: un pago aprobado para un
+  pedido del otro proveedor queda "Para revisar" (sin aprobar ni descontar stock).
+- Preferencia de MP armada con funciones puras (`src/lib/payments/mp-preference.ts`): ítems con lo guardado (o un solo
+  ítem por `orders.total` con cupón) y `payment_methods`. Test de montos: `src/lib/payments/amounts.test.ts`.
+- Panel → Configuración → **Pagos** (solo desarrollador, `payments-card.tsx`): estado de cada proveedor (configurado
+  sí/no, variables que faltan, ambiente, URL del webhook), "Probar conexión" (MP: `/users/me`, dice si son de PRUEBA;
+  Getnet: pide un token; ninguno cobra), la regla y el interruptor del respaldo. Pedidos: "1 pago · Mercado Pago" /
+  "6 cuotas · Getnet" en la lista; Medio y Forma de pago en el detalle.
+- Checkout: debajo de cada forma de pago, "Pagás en la página de Mercado Pago" / "…de Getnet"; el botón y la nota de
+  seguridad cambian según lo elegido; DNI y facturación solo si cobra Getnet.
+
+### Checklist de credenciales (Vercel → Settings → Environment Variables)
+- [ ] `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` (Production y Preview). Hoy de PRUEBA: cambiarlas por
+  las de producción antes de lanzar. Webhook en el panel de MP (solo "Webhooks"):
+  `https://www.homedekotrevelin.com/api/mercadopago/webhook`.
+- [ ] `GETNET_CLIENT_ID`, `GETNET_CLIENT_SECRET`, `GETNET_ENV`, `GETNET_WEBHOOK_USER`, `GETNET_WEBHOOK_PASSWORD`
+  (Production y Preview). Webhook en el portal de Getnet: `https://www.homedekotrevelin.com/api/getnet/webhook` con
+  ese usuario y contraseña.
+- [ ] Borrar `PAYMENT_PROVIDER` (ya no se usa).
+- [ ] Después de cargar o cambiar variables: **Redeploy**. Verificar en Configuración → Pagos ("Probar conexión").
+- [ ] Respaldo de cuotas por MP: **activarlo solo si la cuenta de MP de los dueños tiene cuotas sin interés**.
+- [ ] Cuotas en Getnet: confirmar el formato de `installmentsForIntent()` antes de prender "Cuotas sin interés".
+
+## Getnet (implementado, falta cargar credenciales)
 - Config en UN lugar: `src/lib/payments/config.ts` (hosts por ambiente, paths, textos por proveedor). Cliente:
   `src/lib/payments/getnet.ts` (token OAuth cacheado en memoria, payment intent en modo redirect, Basic auth del
   webhook en tiempo constante). Lo dudoso de la doc oficial está marcado **"A CONFIRMAR"** en el código.
@@ -67,10 +111,10 @@ y que funcione muy bien en celular y en PC.
 - Webhook `/api/getnet/webhook` → `apply_order_payment(..., p_provider => 'getnet', p_mismatch)`: controla
   referencia, monto y moneda; un rechazo no es final (si después llega aprobado, se aprueba); idempotente.
 - Red de seguridad: "Revisar pago en Getnet" en el inicio (intent de 2 h a 72 h sin aviso), botón "Verificar pago"
-  en el pedido (muestra el intent_id: la doc no publica consulta de estado) y tarjeta "Estado de Getnet" en
-  Configuración (solo desarrollador, "Probar conexión" solo pide un token).
+  en el pedido (muestra el intent_id: la doc no publica consulta de estado) y la tarjeta "Pagos" en Configuración
+  (solo desarrollador).
 - DNI y `billing_*`: sin grant para `authenticated`, fuera de logs y mails; se borran al eliminar la cuenta
-  (`forget_order_personal_data`). Mercado Pago sigue entero (`src/lib/mercadopago.ts`), apagado.
+  (`forget_order_personal_data`).
 - Tests: `npm test` (Vitest, respuestas de Getnet simuladas). En Git Bash, entrar a la carpeta como `/C/...`.
 
 ## Diseño e identidad visual
@@ -425,8 +469,9 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     cantidad de cuotas falta confirmar el formato con Getnet: `installmentsForIntent()` en
     `src/lib/payments/getnet.ts` (TODO, hoy devuelve `{}`). **Hasta entonces, "Cuotas sin interés" APAGADO en
     Configuración.**
-  - Cuotas: `installments_enabled` (apagado) + `installments_max` (3/6/9/12). En productos y carrito se muestran
-    ("Hasta N cuotas sin interés de $ lista/N": N es el máximo global). En el checkout el cliente elige 1 pago o cuotas.
+  - Cuotas: `installments_enabled` + `installments_max` (3/6/9/12). En productos y carrito se muestran
+    ("Hasta N cuotas sin interés de $ lista/N": N es el máximo global) **solo si alguien las puede cobrar** (Getnet o
+    el respaldo por MP; ver "Pagos según el plan"). En el checkout el cliente elige 1 pago o cuotas.
   - **Bloque de precio único**: `<PriceBlock variant="card" | "product" | "cart" | "total">` en
     `src/components/store/price-block.tsx` (con `getPrices()`), en tarjeta, página de producto, carrito y checkout.
     Línea 1: contado grande (rojo con oferta) + contado sin oferta tachado al lado (+ "-X% OFF" en la página). Debajo,
@@ -438,6 +483,35 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     impuestos nacionales" y JSON-LD usan el contado. El filtro de precio del catálogo es en contado, sin conversión.
   - Ver la tienda con otro recargo **en local sin tocar producción**: `PRICING_PREVIEW=24,6` en `.env.local` (24 % y 6
     cuotas; `pricingFrom()` en `store-settings.ts`, se ignora en producción). Solo cambia lo que se MUESTRA.
+- **Descuento general** (rama `pagos-y-descuento-general`, `20261211000001_pagos_y_descuento_general.sql`): Black
+  Friday, aniversario, etc. Configuración → Precios (lo ven los dueños).
+  - `store_settings`: `global_discount_enabled` (apagado), `_percent` (1 a 90, entero), `_label` (≤ 20, opcional),
+    `_starts_on` / `_ends_on` (días de Argentina, opcionales: de 00:00 a 23:59; check fin ≥ inicio) y
+    `coupons_during_global_discount` (apagado).
+  - **Una sola regla en la base**: `global_discount_percent()` (el % vigente hoy, o 0). `store_variants` y
+    `store_products` (recreadas con `create or replace`: mantienen `security_invoker` y permisos) dan
+    `final_price` = el MENOR entre la oferta del producto y precio × (1 − %/100): **gana el mayor descuento, nunca
+    se suman**. Columnas nuevas al final: `discount_source` (`product | global`) y `discount_label`.
+    `discount_active` = oferta o general. `price` no cambia → la **lista y las cuotas no cambian**. `create_order`
+    no cambió: cobra `final_price` igual que antes, así lo que se ve y lo que se cobra coincide.
+  - **Cupones**: con el general vigente, `coupon_quote` devuelve `descuento_general` (aviso en el carrito y en el
+    checkout en lugar del campo). Con "Permitir cupones" prendido, el cupón va sobre el precio con descuento
+    (porcentaje sobre `final_price`; monto fijo sobre el subtotal), sin la regla del mejor precio.
+  - App: `src/lib/global-discount.ts` repite la regla (vigencia, precio a centavos, etiqueta
+    `percentOffLabel(%, label)` → "-20% OFF" o "-20% · BLACK FRIDAY") para la caché, los textos y los tests
+    (`global-discount.test.ts`). Tarjeta y página: badge con la etiqueta; carrito y checkout: el descuento en cada
+    línea (`lineDiscountTag()`).
+  - **Caché**: guardar Configuración llama a `updateTag` de configuración y productos. Para el cambio por fecha, las
+    funciones con precios usan `cacheLife(await priceCacheLife())`: una hora, o hasta la medianoche de Argentina en
+    que el descuento empieza o termina (`secondsUntilGlobalDiscountChange()`). El cobro no depende de la caché.
+  - En local: `DISCOUNT_PREVIEW=20,BLACK FRIDAY` simula el descuento (solo lo que se MUESTRA; en local
+    `create_order` cobra lo de la base). Nunca tocar `store_settings` de producción para probar.
+  - Verificación antes del push: huella md5 de las dos vistas antes/después de la migración, en una transacción que
+    se deshace (con el descuento apagado, idénticas: 85 productos y 113 variantes el 29/11/2026).
+  - Ojo: `npx supabase db query --remote --read-only` sobre `store_products` / `store_variants` falla con "permission
+    denied for function global_discount_percent" (el usuario de solo lectura de la CLI no tiene `execute`). La tienda
+    no se ve afectada (`anon`, `authenticated` y `service_role` sí lo tienen); para consultar a mano, leer las tablas. Test SQL: `supabase/tests/descuento_general.sql`
+    (begin…rollback; consume 2 números de pedido y 2 códigos de barras).
 
 ### Carrito, checkout y envío
 - **Botón rápido en la tarjeta de producto** (`ProductCard`: inicio, catálogo, categorías y búsqueda):

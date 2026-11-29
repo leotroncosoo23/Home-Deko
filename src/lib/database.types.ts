@@ -1254,14 +1254,21 @@ export type Database = {
           business_name: string
           cash_discount_percent: number
           contact_email: string
+          coupons_during_global_discount: boolean
           created_at: string
           cuit: string
           dispatch_time: string
           exchange_days: number
+          global_discount_enabled: boolean
+          global_discount_ends_on: string | null
+          global_discount_label: string
+          global_discount_percent: number
+          global_discount_starts_on: string | null
           id: string
           instagram: string
           installments_enabled: boolean
           installments_max: number
+          installments_mp_fallback: boolean
           is_launched: boolean
           list_surcharge_percent: number
           national_tax_percent: number
@@ -1278,14 +1285,21 @@ export type Database = {
           business_name?: string
           cash_discount_percent?: number
           contact_email?: string
+          coupons_during_global_discount?: boolean
           created_at?: string
           cuit?: string
           dispatch_time?: string
           exchange_days?: number
+          global_discount_enabled?: boolean
+          global_discount_ends_on?: string | null
+          global_discount_label?: string
+          global_discount_percent?: number
+          global_discount_starts_on?: string | null
           id?: string
           instagram?: string
           installments_enabled?: boolean
           installments_max?: number
+          installments_mp_fallback?: boolean
           is_launched?: boolean
           list_surcharge_percent?: number
           national_tax_percent?: number
@@ -1302,14 +1316,21 @@ export type Database = {
           business_name?: string
           cash_discount_percent?: number
           contact_email?: string
+          coupons_during_global_discount?: boolean
           created_at?: string
           cuit?: string
           dispatch_time?: string
           exchange_days?: number
+          global_discount_enabled?: boolean
+          global_discount_ends_on?: string | null
+          global_discount_label?: string
+          global_discount_percent?: number
+          global_discount_starts_on?: string | null
           id?: string
           instagram?: string
           installments_enabled?: boolean
           installments_max?: number
+          installments_mp_fallback?: boolean
           is_launched?: boolean
           list_surcharge_percent?: number
           national_tax_percent?: number
@@ -1724,8 +1745,10 @@ export type Database = {
           category_id: string | null
           created_at: string | null
           discount_active: boolean | null
+          discount_label: string | null
           discount_percent_max: number | null
           discount_percent_min: number | null
+          discount_source: string | null
           few_left: boolean | null
           final_min_price: number | null
           has_price_range: boolean | null
@@ -1755,6 +1778,8 @@ export type Database = {
       }
       store_variants: {
         Row: {
+          discount_label: string | null
+          discount_source: string | null
           final_price: number | null
           is_default: boolean | null
           position: number | null
@@ -1914,6 +1939,7 @@ export type Database = {
         Returns: string
       }
       generate_ean13: { Args: never; Returns: string }
+      global_discount_percent: { Args: never; Returns: number }
       is_admin: { Args: never; Returns: boolean }
       is_developer: { Args: never; Returns: boolean }
       link_my_guest_orders: { Args: never; Returns: number }
@@ -1961,6 +1987,10 @@ export type Database = {
       }
       set_coupon_active: {
         Args: { p_active: boolean; p_id: string }
+        Returns: undefined
+      }
+      set_installments_mp_fallback: {
+        Args: { p_enabled: boolean }
         Returns: undefined
       }
       set_order_status: {

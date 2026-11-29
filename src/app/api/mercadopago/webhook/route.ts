@@ -90,6 +90,9 @@ export async function POST(request: NextRequest) {
       p_status_detail: payment.status_detail ?? "",
       p_amount: payment.transaction_amount,
       p_currency: payment.currency_id,
+      // Solo confirma pedidos de Mercado Pago: un pago aprobado para un pedido
+      // de Getnet queda "Para revisar" (sin aprobar ni descontar stock).
+      p_provider: "mercadopago",
     });
     if (error) {
       console.error("[mp-webhook] apply_order_payment", error);

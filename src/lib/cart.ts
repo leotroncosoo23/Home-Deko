@@ -39,8 +39,10 @@ export type CartLine = {
   imageUrl: string | null;
   /** Precio unitario a pagar hoy: CONTADO (precio cargado con la oferta, src/lib/pricing.ts). */
   unitPrice: number;
-  /** Precio cargado sin la oferta, si hay oferta vigente. */
+  /** Precio cargado sin la oferta, si hay oferta o descuento general vigente. */
   unitPriceBefore: number | null;
+  /** Etiqueta del descuento general si es el que se aplica a esta línea ("BLACK FRIDAY"), o null. */
+  discountLabel: string | null;
   /** Tope de unidades (el stock). No se muestra. */
   maxQty: number;
 };
@@ -51,6 +53,11 @@ export type CartData = {
   shippingCost: number;
   /** Recargo de lista y cuotas, para los totales. */
   pricing: PricingSettings;
+  /**
+   * Descuento general vigente (para el aviso de cupones del checkout), o null.
+   * El precio ya viene aplicado en cada línea: esto es solo para los textos.
+   */
+  globalDiscount: { percent: number; label: string | null; couponsAllowed: boolean } | null;
 };
 
 /** "2 productos" / "1 producto". */

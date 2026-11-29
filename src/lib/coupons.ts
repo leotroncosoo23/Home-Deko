@@ -87,7 +87,10 @@ export type CouponQuoteError = {
     | "ya_usado"
     | "solo_envio"
     | "sin_efecto"
-    | "total_cero";
+    | "total_cero"
+    | "descuento_general";
+  /** "descuento_general": el % vigente. */
+  percent?: number | string;
   starts_on?: string;
   ends_on?: string;
   min_purchase?: number | string;
@@ -134,9 +137,20 @@ export function couponErrorMessage(q: CouponQuoteError): string {
       return "Tus productos ya tienen un descuento mejor que este cupón.";
     case "total_cero":
       return "Este cupón cubre todo tu pedido. Escribinos por WhatsApp y lo coordinamos.";
+    case "descuento_general":
+      return "Mientras dura el descuento general, los cupones no se pueden usar: el descuento ya está aplicado en cada producto.";
     default:
       return "No pudimos aplicar este cupón.";
   }
+}
+
+/**
+ * Aviso del carrito y del checkout mientras dura el descuento general sin
+ * cupones: "Durante BLACK FRIDAY (-20%) los cupones no se pueden usar…".
+ */
+export function globalDiscountCouponNotice(d: { percent: number; label: string | null }): string {
+  const name = d.label ? `${d.label} (-${d.percent}%)` : `el descuento general del ${d.percent}%`;
+  return `Durante ${name} los cupones no se pueden usar: el descuento ya está aplicado en cada producto.`;
 }
 
 export const COUPON_RATE_LIMIT_MESSAGE = "Probaste muchos códigos seguidos. Esperá un minuto y volvé a intentar.";

@@ -2,6 +2,7 @@
 
 import { refresh, updateTag } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { mapStoreSettings, STORE_SETTINGS_COLUMNS, STORE_SETTINGS_TAG } from "@/lib/store-settings";
 import type { TablesUpdate } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -40,6 +41,9 @@ async function updateSettings(values: TablesUpdate<"store_settings">): Promise<A
   if (error || data.length === 0) return { ok: false, error: GENERIC_ERROR };
 
   updateTag(STORE_SETTINGS_TAG);
+  // Precios (descuento general, recargo, cuotas): el catálogo, el inicio y
+  // los productos también se vuelven a armar con el dato nuevo.
+  updateTag(STORE_PRODUCTS_TAG);
   refresh();
   return { ok: true };
 }
@@ -109,5 +113,11 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
     list_surcharge_percent: v.listSurchargePercent,
     installments_enabled: v.installmentsEnabled,
     installments_max: v.installmentsMax,
+    global_discount_enabled: v.globalDiscountEnabled,
+    global_discount_percent: v.globalDiscountPercent,
+    global_discount_label: v.globalDiscountLabel,
+    global_discount_starts_on: v.globalDiscountStartsOn,
+    global_discount_ends_on: v.globalDiscountEndsOn,
+    coupons_during_global_discount: v.couponsDuringGlobalDiscount,
   });
 }

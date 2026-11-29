@@ -1,13 +1,13 @@
 import "server-only";
+import type { PaymentAvailability, PaymentProvider } from "./routing";
 
 /**
- * MEDIO DE PAGO DE LA TIENDA — único lugar con la configuración.
+ * MEDIOS DE PAGO DE LA TIENDA — configuración (credenciales y textos).
  *
- *   PAYMENT_PROVIDER = "getnet" (por defecto) | "mercadopago"
- *
- * El código de Mercado Pago sigue entero (src/lib/mercadopago.ts y
- * /api/mercadopago/webhook): para volver a usarlo alcanza con cambiar la
- * variable (y tener sus credenciales cargadas).
+ * Los dos proveedores están activos a la vez. Cuál cobra cada forma de pago
+ * lo decide src/lib/payments/routing.ts:
+ *   1 pago → Mercado Pago (1 cuota) · cuotas → Getnet · respaldo de cuotas → MP
+ *   (este último solo con el interruptor del desarrollador).
  *
  * Getnet Web Checkout (Argentina). Fuente: docs.globalgetnet.com/es/products/
  * online-payments/web-checkout (authentication-wbc, quickstart-create-a-payment-wbc,
@@ -15,10 +15,37 @@ import "server-only";
  * en la doc oficial y hay que validarlo con Getnet antes de la primera venta.
  */
 
-export type PaymentProvider = "getnet" | "mercadopago";
+export type { PaymentProvider } from "./routing";
 
-export function paymentProvider(): PaymentProvider {
-  return process.env.PAYMENT_PROVIDER?.trim().toLowerCase() === "mercadopago" ? "mercadopago" : "getnet";
+/** ¿Están las credenciales de Mercado Pago (token + clave del webhook)? */
+export function mercadoPagoConfigured(): boolean {
+  return missingMercadoPagoVars().length === 0;
+}
+
+/** Qué variables de Mercado Pago faltan (solo nombres, nunca valores). */
+export function missingMercadoPagoVars(): string[] {
+  return ["MERCADOPAGO_ACCESS_TOKEN", "MERCADOPAGO_WEBHOOK_SECRET"].filter((name) => !process.env[name]?.trim());
+}
+
+/** ¿Están las credenciales de Getnet? */
+export function getnetConfigured(): boolean {
+  return getnetConfig() !== null;
+}
+
+/**
+ * Lo que el ruteo necesita saber: credenciales cargadas (del servidor) y dos
+ * datos de Configuración (cuotas prendidas e interruptor de respaldo).
+ */
+export function paymentAvailability(s: {
+  installmentsEnabled: boolean;
+  installmentsMpFallback: boolean;
+}): PaymentAvailability {
+  return {
+    mercadopago: mercadoPagoConfigured(),
+    getnet: getnetConfigured(),
+    mpFallbackForInstallments: s.installmentsMpFallback,
+    installmentsEnabled: s.installmentsEnabled,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -92,12 +119,6 @@ export function getnetConfig(): GetnetConfig | null {
   };
 }
 
-/** ¿El medio de pago activo tiene sus credenciales? Si no, el checkout no ofrece pagar online. */
-export function onlinePaymentsAvailable(): boolean {
-  if (paymentProvider() === "getnet") return getnetConfig() !== null;
-  return Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN && process.env.MERCADOPAGO_WEBHOOK_SECRET);
-}
-
 // ---------------------------------------------------------------------------
 // Textos según el medio de pago (tienda y panel)
 // ---------------------------------------------------------------------------
@@ -112,23 +133,23 @@ export type PaymentCopy = {
   redirecting: string;
   /** Debajo del botón. */
   secureNote: string;
-  /** Cuotas: Getnet las muestra recién al pagar. */
-  installments: string;
+  /** Debajo de la forma de pago del checkout ("Pagás en la página de Mercado Pago"). */
+  where: string;
   /** ¿El checkout pide DNI y dirección de facturación? (Getnet los exige). */
   requiresBilling: boolean;
   /** Panel: cómo devolver el dinero (completa la frase "hacé la devolución …"). */
   refundHow: string;
 };
 
-export function paymentCopy(provider: PaymentProvider = paymentProvider()): PaymentCopy {
+export function paymentCopy(provider: PaymentProvider): PaymentCopy {
   if (provider === "mercadopago") {
     return {
       provider,
       name: "Mercado Pago",
       payButton: "Pagar con Mercado Pago",
       redirecting: "Te llevamos a Mercado Pago…",
-      secureNote: "Pagás de forma segura en Mercado Pago, con tarjeta de crédito, débito o dinero en tu cuenta.",
-      installments: "Las cuotas disponibles las muestra Mercado Pago al momento de pagar.",
+      secureNote: "Pagás en la página de Mercado Pago, de forma segura, con tarjeta de crédito, débito o dinero en tu cuenta.",
+      where: "Pagás en la página de Mercado Pago",
       requiresBilling: false,
       refundHow: "desde tu cuenta de Mercado Pago (Actividad → el pago → Devolver dinero)",
     };
@@ -136,11 +157,26 @@ export function paymentCopy(provider: PaymentProvider = paymentProvider()): Paym
   return {
     provider,
     name: "Getnet",
-    payButton: "Ir a pagar",
-    redirecting: "Te llevamos al pago seguro…",
-    secureNote: "Pagás de forma segura con tarjeta de crédito o débito, en la página de pago de Getnet.",
-    installments: "Pagá con tarjeta de crédito o débito. Las cuotas disponibles se ven al momento de pagar.",
+    payButton: "Pagar con Getnet",
+    redirecting: "Te llevamos a Getnet…",
+    secureNote: "Pagás en la página de Getnet, de forma segura, con tu tarjeta de crédito.",
+    where: "Pagás en la página de Getnet",
     requiresBilling: true,
     refundHow: "desde el portal de Getnet (buscá la operación por su n.º)",
   };
+}
+
+/**
+ * Nombre de quien procesa los pagos para las páginas de ayuda y los legales:
+ * los proveedores con credenciales ("Mercado Pago", "Getnet" o "Mercado Pago
+ * o Getnet"). Sin ninguno cargado, se nombran los dos.
+ */
+export function processorNames(): string {
+  const names = [mercadoPagoConfigured() && "Mercado Pago", getnetConfigured() && "Getnet"].filter(Boolean);
+  return names.length === 1 ? (names[0] as string) : "Mercado Pago o Getnet";
+}
+
+/** Frase de las páginas de ayuda sobre cómo se paga (1 pago y cuotas). */
+export function paymentMethodsSentence(): string {
+  return "Pagá con tarjeta de crédito o débito: en 1 pago al precio de contado, o en cuotas al precio de lista si están disponibles.";
 }

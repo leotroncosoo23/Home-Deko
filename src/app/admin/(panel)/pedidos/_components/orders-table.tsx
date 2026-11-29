@@ -100,11 +100,13 @@ export function OrdersTable({
               </span>
             </span>
           );
-          // Total y forma de pago ("1 pago" / "6 cuotas")
+          // Total, forma de pago y proveedor ("1 pago · Mercado Pago" / "6 cuotas · Getnet")
           const total = (
             <span className="flex flex-col items-end">
               <span className="font-semibold tabular-nums">{formatARS(o.total)}</span>
-              <span className="text-xs whitespace-nowrap text-muted-foreground">{o.paymentPlan}</span>
+              <span className="text-xs whitespace-nowrap text-muted-foreground">
+                {o.paymentPlan} · {o.provider}
+              </span>
             </span>
           );
           const status = <OrderStatus order={o} />;
