@@ -10,6 +10,8 @@
  *     sesión; si no estuviera acá, el aviso terminaría en "Muy pronto".
  *     La seguridad la da la firma del aviso, no el proxy.
  *   - /api/getnet: lo mismo para Getnet (la seguridad es su Basic auth).
+ *   - /api/nave: lo mismo para Naranja X (la seguridad es la clave secreta
+ *     de cada pedido en la URL, y el estado se consulta a la API de Nave).
  *
  * Las usa src/proxy.ts. Si sumás una página que tenga que verse siempre,
  * agregala acá.
@@ -21,6 +23,7 @@ export const ALWAYS_PUBLIC_PATHS = [
   "/sin-acceso",
   "/api/mercadopago",
   "/api/getnet",
+  "/api/nave",
 ];
 
 /** true si la ruta (o una subruta, ej. /auth/callback) está en la lista. */

@@ -7,13 +7,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { isDeveloper } from "@/lib/auth";
 import {
   getnetConfigured,
+  joinOr,
   mercadoPagoConfigured,
   missingGetnetVars,
   missingMercadoPagoVars,
+  missingNaveVars,
+  naveConfigured,
   paymentAvailability,
   paymentCopy,
 } from "@/lib/payments/config";
-import { providerFor, type PaymentPlan } from "@/lib/payments/routing";
+import { providersFor, type PaymentPlan } from "@/lib/payments/routing";
 import { siteUrl } from "@/lib/site-url";
 import { getSettingsForAdmin } from "./data";
 import { missingForLaunch } from "./schema";
@@ -52,7 +55,7 @@ async function Settings() {
   // key: después de guardar, el formulario arranca de nuevo con lo guardado
   // (sin los interruptores que se guardan por su cuenta).
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { isLaunched, installmentsMpFallback, ...formSettings } = settings;
+  const { isLaunched, installmentsMpFallback, naveSingleEnabled, naveInstallmentsEnabled, ...formSettings } = settings;
   const developer = await isDeveloper();
   return (
     <div className="flex max-w-3xl flex-col gap-6">
@@ -66,11 +69,13 @@ async function Settings() {
 /** Para la tarjeta del desarrollador: solo sí/no y nombres de variables, nunca valores. */
 function paymentsStatus(settings: AdminSettings): PaymentsStatus {
   const base = siteUrl();
-  const env = process.env.GETNET_ENV?.trim();
+  const envLabel = (env: string | undefined) =>
+    env === "sandbox" ? "Sandbox (homologación)" : env === "production" ? "Producción" : "";
   const availability = paymentAvailability(settings);
+  // "Mercado Pago" o, si el cliente puede elegir, "Mercado Pago o Naranja X".
   const who = (plan: PaymentPlan) => {
-    const provider = providerFor(plan, availability);
-    if (provider) return paymentCopy(provider).name;
+    const providers = providersFor(plan, availability);
+    if (providers.length > 0) return joinOr(providers.map((p) => paymentCopy(p).name));
     return plan === "installments" && !settings.installmentsEnabled ? "Apagadas en Precios" : "No se ofrece";
   };
   return {
@@ -88,11 +93,22 @@ function paymentsStatus(settings: AdminSettings): PaymentsStatus {
         name: "Getnet",
         configured: getnetConfigured(),
         missing: missingGetnetVars(),
-        env: env === "sandbox" ? "Sandbox (homologación)" : env === "production" ? "Producción" : "",
+        env: envLabel(process.env.GETNET_ENV?.trim()),
         webhookUrl: base ? `${base}/api/getnet/webhook` : null,
+      },
+      {
+        provider: "nave",
+        name: "Naranja X (Nave)",
+        configured: naveConfigured(),
+        missing: missingNaveVars(),
+        env: envLabel(process.env.NAVE_ENV?.trim()),
+        webhookUrl: base ? `${base}/api/nave/webhook` : null,
+        note: "No hace falta cargar el webhook en Nave: la tienda manda la URL en cada pago, con una clave propia de cada pedido.",
       },
     ],
     installmentsMpFallback: settings.installmentsMpFallback,
+    naveSingleEnabled: settings.naveSingleEnabled,
+    naveInstallmentsEnabled: settings.naveInstallmentsEnabled,
     installmentsEnabled: settings.installmentsEnabled,
     summary: { single: who("single"), installments: who("installments") },
   };

@@ -62,10 +62,21 @@ describe("config", () => {
   it("los dos proveedores activos a la vez, cada uno con sus credenciales", () => {
     expect(getnetConfigured()).toBe(true);
     expect(mercadoPagoConfigured()).toBe(true);
-    expect(paymentAvailability({ installmentsEnabled: true, installmentsMpFallback: false })).toEqual({
+    expect(
+      paymentAvailability({
+        installmentsEnabled: true,
+        installmentsMpFallback: false,
+        naveSingleEnabled: true,
+        naveInstallmentsEnabled: false,
+      }),
+    ).toEqual({
       mercadopago: true,
       getnet: true,
+      // Sin variables NAVE_* en este test: Naranja X no cuenta, aunque su interruptor esté prendido.
+      nave: false,
       mpFallbackForInstallments: false,
+      naveSingle: true,
+      naveInstallments: false,
       installmentsEnabled: true,
     });
   });

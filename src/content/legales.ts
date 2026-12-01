@@ -61,7 +61,7 @@ export type DatosComercio = {
   envioDomicilio: string;
   /** Plazo de despacho ("24 a 48 h hábiles"). Opcional: si no se cargó, llega "" y no se menciona. */
   despacho: string;
-  /** Procesador de pagos activo ("Getnet" o "Mercado Pago"). */
+  /** Procesadores de pagos activos ("Mercado Pago", "Mercado Pago o Getnet", "Mercado Pago, Getnet o Naranja X"…). */
   procesador: string;
 };
 

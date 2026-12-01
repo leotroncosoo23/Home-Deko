@@ -1,16 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeProviders,
   availablePlans,
   installmentsFallback,
   mpMaxInstallments,
+  parseProvider,
   providerFor,
+  providersFor,
   type PaymentAvailability,
 } from "./routing";
 
+/** Mercado Pago y Getnet configurados; Naranja X configurado pero con los dos interruptores apagados. */
 const ALL: PaymentAvailability = {
   mercadopago: true,
   getnet: true,
+  nave: true,
   mpFallbackForInstallments: false,
+  naveSingle: false,
+  naveInstallments: false,
   installmentsEnabled: true,
 };
 
@@ -61,9 +68,82 @@ describe("respaldo de cuotas por Mercado Pago", () => {
   });
 });
 
+describe("Naranja X (el cliente elige)", () => {
+  it("con los interruptores apagados no aparece en ningún plan (todo queda como antes)", () => {
+    expect(providersFor("single", ALL)).toEqual(["mercadopago"]);
+    expect(providersFor("installments", ALL)).toEqual(["getnet"]);
+  });
+
+  it("prendida para 1 pago: Mercado Pago (por defecto) o Naranja X", () => {
+    const a = { ...ALL, naveSingle: true };
+    expect(providersFor("single", a)).toEqual(["mercadopago", "nave"]);
+    expect(providerFor("single", a)).toBe("mercadopago");
+    expect(providerFor("single", a, "nave")).toBe("nave");
+    // Solo en el plan donde está prendida
+    expect(providersFor("installments", a)).toEqual(["getnet"]);
+    expect(providerFor("installments", a, "nave")).toBeNull();
+  });
+
+  it("prendida para cuotas: Getnet (por defecto) o Naranja X", () => {
+    const a = { ...ALL, naveInstallments: true };
+    expect(providersFor("installments", a)).toEqual(["getnet", "nave"]);
+    expect(providerFor("installments", a, "nave")).toBe("nave");
+    expect(providersFor("single", a)).toEqual(["mercadopago"]);
+  });
+
+  it("sin credenciales no se ofrece, aunque el interruptor esté prendido", () => {
+    const a = { ...ALL, nave: false, naveSingle: true, naveInstallments: true };
+    expect(providersFor("single", a)).toEqual(["mercadopago"]);
+    expect(providersFor("installments", a)).toEqual(["getnet"]);
+    expect(providerFor("single", a, "nave")).toBeNull();
+  });
+
+  it("si es el único medio de un plan, se usa directo", () => {
+    const onlyNave = { ...ALL, mercadopago: false, getnet: false, naveSingle: true, naveInstallments: true };
+    expect(providerFor("single", onlyNave)).toBe("nave");
+    expect(providerFor("installments", onlyNave)).toBe("nave");
+    expect(availablePlans(onlyNave)).toEqual(["single", "installments"]);
+  });
+
+  it("Naranja X para cuotas respeta las cuotas apagadas en Precios", () => {
+    const a = { ...ALL, naveInstallments: true, installmentsEnabled: false };
+    expect(providersFor("installments", a)).toEqual([]);
+  });
+
+  it("sin Getnet ni respaldo, con Naranja X para cuotas: las cuotas aparecen solo con Naranja X", () => {
+    const a = { ...ALL, getnet: false, naveInstallments: true };
+    expect(providersFor("installments", a)).toEqual(["nave"]);
+    expect(availablePlans(a)).toEqual(["single", "installments"]);
+  });
+
+  it("el medio elegido que no existe para el plan → null (el checkout pide elegir de nuevo)", () => {
+    expect(providerFor("single", ALL, "getnet")).toBeNull();
+    expect(providerFor("installments", ALL, "mercadopago")).toBeNull();
+    expect(providerFor("single", ALL, "mercadopago")).toBe("mercadopago");
+  });
+});
+
+describe("proveedores que usa la tienda (textos legales)", () => {
+  it("solo los que se ofrecen hoy, en orden fijo", () => {
+    expect(activeProviders(ALL)).toEqual(["mercadopago", "getnet"]);
+    expect(activeProviders({ ...ALL, naveSingle: true })).toEqual(["mercadopago", "getnet", "nave"]);
+    expect(activeProviders({ ...ALL, installmentsEnabled: false })).toEqual(["mercadopago"]);
+  });
+});
+
 describe("sin ningún proveedor", () => {
   it("no hay formas de pago (el checkout muestra WhatsApp)", () => {
     expect(availablePlans({ ...ALL, mercadopago: false, getnet: false })).toEqual([]);
+  });
+});
+
+describe("proveedor guardado en el pedido", () => {
+  it("los conocidos tal cual; lo desconocido o vacío = Mercado Pago (pedidos viejos)", () => {
+    expect(parseProvider("nave")).toBe("nave");
+    expect(parseProvider("getnet")).toBe("getnet");
+    expect(parseProvider("mercadopago")).toBe("mercadopago");
+    expect(parseProvider(null)).toBe("mercadopago");
+    expect(parseProvider("otro")).toBe("mercadopago");
   });
 });
 

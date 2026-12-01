@@ -57,6 +57,11 @@ y que funcione muy bien en celular y en PC.
   `GETNET_WEBHOOK_PASSWORD` → solo servidor (`src/lib/payments/`). Si falta alguna, Getnet cuenta como "no
   configurado": las cuotas no se ofrecen (salvo el respaldo por MP). Sin ningún proveedor, el checkout muestra "Los
   pagos online no están disponibles…" con WhatsApp y no crea pedidos.
+- `NAVE_ENV` (`sandbox` | `production`), `NAVE_CLIENT_ID`, `NAVE_CLIENT_SECRET`, `NAVE_POS_ID` → solo servidor
+  (`src/lib/payments/`). Naranja X: si falta alguna, no se ofrece (aunque sus interruptores estén prendidos). Se piden
+  por mail a integraciones@navenegocios.com. El webhook no se carga en Nave (va en cada pago, con `ORDER_LINK_SECRET`).
+- `NAVE_PREVIEW` → **opcional, solo en local** (`single,installments`): pisa los interruptores de Naranja X para ver
+  el checkout sin tocar `store_settings` (en producción se ignora).
 - `DISCOUNT_PREVIEW` → **opcional, solo en local** (`20,BLACK FRIDAY`): simula un descuento general en lo que se
   MUESTRA (en producción se ignora). Ver "Descuento general".
 - Plantilla sin valores: `.env.example` (sí se versiona).
@@ -73,22 +78,31 @@ y que funcione muy bien en celular y en PC.
     defecto; lo cambia solo el desarrollador en Configuración → Pagos con `set_installments_mp_fallback()`, definer
     con `is_developer()`, sin grant de update). Activarlo solo si la cuenta de MP de los dueños tiene cuotas sin
     interés (si no, MP le cobra intereses al cliente).
-  - Lo que no se puede cobrar no se ofrece: sin MP no hay "1 pago"; sin Getnet ni respaldo no hay cuotas (tampoco se
-    anuncian en la tienda: `pricingFrom()` apaga `installmentsEnabled`). Sin ninguna opción: mensaje de WhatsApp.
-- `orders.payment_provider` (`mercadopago | getnet`, desde `20261205000002`) + `payment_plan` + `installments`.
-  `startCheckout` elige el proveedor ANTES de validar (Getnet pide DNI y facturación) y lo manda a `create_order`. Si
+  - **Naranja X** (rama `pagos-naranja-x`): OTRA opción que elige el CLIENTE ("¿Con qué pagás?", debajo de la forma
+    de pago), en 1 pago y/o en cuotas según `store_settings.nave_single_enabled` / `nave_installments_enabled`
+    (apagados; solo el desarrollador, con `set_nave_enabled(p_plan, p_enabled)`). Va siempre DESPUÉS del medio
+    principal (`providersFor(plan)` = [principal, nave]); si es el único de un plan, se usa directo. Sin respaldo:
+    si Nave falla, el cliente elige otro medio. Ver "Naranja X (Nave)".
+  - Lo que no se puede cobrar no se ofrece: un plan sin proveedores no aparece (tampoco se anuncian las cuotas en la
+    tienda: `pricingFrom()` apaga `installmentsEnabled`). Sin ninguna opción: mensaje de WhatsApp.
+- `orders.payment_provider` (`mercadopago | getnet | nave`) + `payment_plan` + `installments`.
+  `startCheckout` elige el proveedor ANTES de validar (plan + `paymentProvider` elegido, que solo se manda si había
+  para elegir; si ya no está para ese plan → `providerChanged`, Getnet pide DNI y facturación) y lo manda a `create_order`. Si
   Getnet falla y hay respaldo, el MISMO pedido pasa a MP (`switchProvider`: update de `payment_provider` y
   `payment_method`, solo si sigue `pending`) antes de crear la preferencia.
-- **Webhooks**: los dos activos. Cada uno pasa su `p_provider` a `apply_order_payment`: un pago aprobado para un
-  pedido del otro proveedor queda "Para revisar" (sin aprobar ni descontar stock).
+- **Webhooks**: los tres activos. Cada uno pasa su `p_provider` a `apply_order_payment`: un pago aprobado para un
+  pedido de otro proveedor queda "Para revisar" (sin aprobar ni descontar stock).
 - Preferencia de MP armada con funciones puras (`src/lib/payments/mp-preference.ts`): ítems con lo guardado (o un solo
   ítem por `orders.total` con cupón) y `payment_methods`. Test de montos: `src/lib/payments/amounts.test.ts`.
 - Panel → Configuración → **Pagos** (solo desarrollador, `payments-card.tsx`): estado de cada proveedor (configurado
   sí/no, variables que faltan, ambiente, URL del webhook), "Probar conexión" (MP: `/users/me`, dice si son de PRUEBA;
-  Getnet: pide un token; ninguno cobra), la regla y el interruptor del respaldo. Pedidos: "1 pago · Mercado Pago" /
-  "6 cuotas · Getnet" en la lista; Medio y Forma de pago en el detalle.
-- Checkout: debajo de cada forma de pago, "Pagás en la página de Mercado Pago" / "…de Getnet"; el botón y la nota de
-  seguridad cambian según lo elegido; DNI y facturación solo si cobra Getnet.
+  Getnet y Naranja X: piden un token; ninguno cobra), la regla y los interruptores (respaldo de MP, Naranja X para 1
+  pago, Naranja X para cuotas). Pedidos: "1 pago · Mercado Pago" / "6 cuotas · Getnet" / "1 pago · Naranja X" en la
+  lista; Medio y Forma de pago en el detalle.
+- Checkout: debajo de cada forma de pago, "Pagás en la página de Mercado Pago" / "…de Getnet" (con varios medios:
+  "Pagás con Mercado Pago o Naranja X", `whoCharges()`); el botón y la nota de seguridad cambian según lo elegido;
+  DNI y facturación solo si cobra Getnet.
+- Textos legales y de ayuda (`processorNames(availability)`): nombran solo los medios que la tienda ofrece hoy.
 
 ### Checklist de credenciales (Vercel → Settings → Environment Variables)
 - [ ] `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` (Production y Preview). Hoy de PRUEBA: cambiarlas por
@@ -97,10 +111,15 @@ y que funcione muy bien en celular y en PC.
 - [ ] `GETNET_CLIENT_ID`, `GETNET_CLIENT_SECRET`, `GETNET_ENV`, `GETNET_WEBHOOK_USER`, `GETNET_WEBHOOK_PASSWORD`
   (Production y Preview). Webhook en el portal de Getnet: `https://www.homedekotrevelin.com/api/getnet/webhook` con
   ese usuario y contraseña.
+- [ ] Naranja X: `NAVE_ENV`, `NAVE_CLIENT_ID`, `NAVE_CLIENT_SECRET`, `NAVE_POS_ID` (Production; en Preview, las de
+  sandbox). Se piden a integraciones@navenegocios.com con la cuenta de Nave del negocio. Sin webhook que cargar.
 - [ ] Borrar `PAYMENT_PROVIDER` (ya no se usa).
 - [ ] Después de cargar o cambiar variables: **Redeploy**. Verificar en Configuración → Pagos ("Probar conexión").
 - [ ] Respaldo de cuotas por MP: **activarlo solo si la cuenta de MP de los dueños tiene cuotas sin interés**.
 - [ ] Cuotas en Getnet: confirmar el formato de `installmentsForIntent()` antes de prender "Cuotas sin interés".
+- [ ] "Naranja X para cuotas": prenderlo solo si la cuenta de Nave tiene cuotas sin interés. "Naranja X para 1 pago":
+  Nave no deja limitar las cuotas (A CONFIRMAR); si la cuenta ofrece cuotas, el cliente podría pagar en cuotas al
+  precio de contado.
 
 ## Getnet (implementado, falta cargar credenciales)
 - Config en UN lugar: `src/lib/payments/config.ts` (hosts por ambiente, paths, textos por proveedor). Cliente:
@@ -116,6 +135,37 @@ y que funcione muy bien en celular y en PC.
 - DNI y `billing_*`: sin grant para `authenticated`, fuera de logs y mails; se borran al eliminar la cuenta
   (`forget_order_personal_data`).
 - Tests: `npm test` (Vitest, respuestas de Getnet simuladas). En Git Bash, entrar a la carpeta como `/C/...`.
+
+## Naranja X (Nave) (implementado, falta cargar credenciales)
+- **Sin doc oficial pública**: endpoints, campos y estados salen del código del plugin oficial "Nave for WooCommerce"
+  (`plugins.svn.wordpress.org/nave-for-woocommerce/trunk`, `src/Api/NaveApiClient.php` y `TokenManager.php`). Lo
+  dudoso está marcado **"A CONFIRMAR"**; todo lo cambiable está en `src/lib/payments/config.ts` (hosts, audience,
+  paths, duración) y el cliente en `src/lib/payments/nave.ts`.
+- Token: POST JSON `{ client_id, client_secret, audience }` a `…apinaranja.com/…/m2ms(Private)`; cacheado; ante un
+  401 en la API se pide otro una vez.
+- Pago: `create_order` (`payment_provider = 'nave'`, sin DNI) → POST `/payment_request/ecommerce` (monto en TEXTO con
+  2 decimales, `external_payment_id` = id del pedido, `seller.pos_id`, productos de `preferenceItems()` que suman
+  exacto, `callback_url` = `/pedido/[id]`, `notification_url` con clave, `duration_time` 2 h) → se guarda el id en
+  `payment_intent_id` y `checkout_url` en `payment_redirect_url` → el cliente paga en Nave.
+- **Webhook** `/api/nave/webhook?pedido=<id>&clave=<clave>`: Nave NO firma el aviso. La clave es propia de cada
+  pedido (`naveWebhookKey()`: HMAC de `nave-webhook:<id>` con `ORDER_LINK_SECRET`; no se guarda) y el webhook NUNCA
+  usa el estado ni el monto del aviso: `syncNavePayment()` (`src/lib/payments/nave-sync.ts`) consulta la solicitud
+  (`GET /payment_requests/{id}`) y el pago (`payments-ms/payments/{id}/internal`) con nuestras credenciales y llama
+  a `apply_order_payment(..., p_provider => 'nave', p_mismatch)` (mismatch si Nave devuelve otro
+  `external_payment_id`). Sin monto en la respuesta → `p_amount` null → "Para revisar". 401 clave mala · 503 sin
+  credenciales · 500 error pasajero (Nave reintenta) · 200 el resto.
+- Estados: pago APPROVED → approved · PENDING → pending · REJECTED / CANCELLED → rejected (no final) · REFUNDED /
+  PURCHASE_REVERSED → refunded · CHARGED_BACK → charged_back · CHARGEBACK_REVIEW → in_mediation · PARTIALLY_REFUNDED
+  → nada (lo resuelven los dueños). Sin pagos todavía: la solicitud (SUCCESS_PROCESSED → approved; EXPIRED /
+  DISABLED / BLOCKED → nada).
+- Panel: "Verificar pago en Naranja X" en el pedido (consulta de verdad: `verifyNavePayment` → `syncNavePayment`);
+  "Revisar pago" del inicio y la pestaña `?estado=getnet` cuentan Getnet **y** Naranja X. Devoluciones: a mano desde
+  el panel de Nave.
+- A CONFIRMAR con Nave: limitar a 1 cuota (no hay campo), si el cliente elige cuotas en su página y si pueden ser sin
+  interés, máximo de `duration_time`, datos obligatorios del comprador, dónde viene el monto en el detalle del pago,
+  si el aviso viene firmado, si se puede reabrir el mismo link después de un rechazo.
+- Tests: `nave.test.ts`, `nave-sync.test.ts`, `api/nave/webhook/route.test.ts` y `routing.test.ts` (Vitest);
+  `supabase/tests/pagos_naranja_x.sql` (con rollback, después de aplicar las migraciones).
 
 ## Diseño e identidad visual
 Marca: "Home Deko — Artículos del hogar". Logo en serif display de alto contraste, con un corazón rojo.

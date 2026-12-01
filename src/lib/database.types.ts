@@ -21,6 +21,7 @@ export type Database = {
           is_developer: boolean
           note: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -54,6 +55,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           background?: string
           body?: string | null
@@ -105,6 +107,7 @@ export type Database = {
           sort_order: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -145,6 +148,7 @@ export type Database = {
           id: number
           key_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -168,6 +172,7 @@ export type Database = {
           over_limit: boolean
           released_at: string | null
         }
+        ComputedFields: never
         Insert: {
           coupon_id: string
           created_at?: string
@@ -228,6 +233,7 @@ export type Database = {
           updated_at: string
           value: number | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -269,6 +275,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           created_at?: string
@@ -321,6 +328,7 @@ export type Database = {
           order_id: string
           to_status: Database["public"]["Enums"]["fulfillment_status"] | null
         }
+        ComputedFields: never
         Insert: {
           actor_id?: string | null
           actor_name?: string | null
@@ -368,6 +376,7 @@ export type Database = {
           variant_id: string | null
           variant_label: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -530,6 +539,7 @@ export type Database = {
           tracking_url: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_token_hash?: string | null
           billing_number?: string | null
@@ -688,6 +698,7 @@ export type Database = {
           product_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           cost_price: number
           created_at?: string
@@ -750,6 +761,7 @@ export type Database = {
           storage_path: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           alt_text?: string | null
           created_at?: string
@@ -827,6 +839,7 @@ export type Database = {
           updated_at: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           color_hex?: string | null
           created_at?: string
@@ -864,6 +877,7 @@ export type Database = {
           product_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -933,6 +947,7 @@ export type Database = {
           stock: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           barcode: string
           created_at?: string
@@ -1005,6 +1020,7 @@ export type Database = {
           product_id: string
           views: number
         }
+        ComputedFields: never
         Insert: {
           day: string
           product_id: string
@@ -1070,6 +1086,7 @@ export type Database = {
           status: Database["public"]["Enums"]["product_status"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_price?: number
           category_id?: string | null
@@ -1128,6 +1145,7 @@ export type Database = {
           ship_province: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email?: string | null
@@ -1172,6 +1190,7 @@ export type Database = {
           stock_after: number
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -1233,6 +1252,7 @@ export type Database = {
           text: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1272,6 +1292,8 @@ export type Database = {
           is_launched: boolean
           list_surcharge_percent: number
           national_tax_percent: number
+          nave_installments_enabled: boolean
+          nave_single_enabled: boolean
           shipping_cost: number
           show_price_without_taxes: boolean
           singleton: boolean
@@ -1281,6 +1303,7 @@ export type Database = {
           updated_at: string
           whatsapp: string
         }
+        ComputedFields: never
         Insert: {
           business_name?: string
           cash_discount_percent?: number
@@ -1303,6 +1326,8 @@ export type Database = {
           is_launched?: boolean
           list_surcharge_percent?: number
           national_tax_percent?: number
+          nave_installments_enabled?: boolean
+          nave_single_enabled?: boolean
           shipping_cost?: number
           show_price_without_taxes?: boolean
           singleton?: boolean
@@ -1334,6 +1359,8 @@ export type Database = {
           is_launched?: boolean
           list_surcharge_percent?: number
           national_tax_percent?: number
+          nave_installments_enabled?: boolean
+          nave_single_enabled?: boolean
           shipping_cost?: number
           show_price_without_taxes?: boolean
           singleton?: boolean
@@ -1352,6 +1379,7 @@ export type Database = {
           updated_at: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           cost_price: number
           created_at?: string
@@ -1393,6 +1421,7 @@ export type Database = {
           option_value_id: string
           variant_id: string
         }
+        ComputedFields: never
         Insert: {
           option_value_id: string
           variant_id: string
@@ -1438,6 +1467,7 @@ export type Database = {
           source: string
           visits: number
         }
+        ComputedFields: never
         Insert: {
           day: string
           source: string
@@ -1456,6 +1486,7 @@ export type Database = {
           id: number
           key_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -1487,6 +1518,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           code: string
@@ -1555,6 +1587,7 @@ export type Database = {
           uses: number | null
           value: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
       admin_label_queue: {
@@ -1571,6 +1604,7 @@ export type Database = {
           variant_id: string | null
           variant_label: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "label_queue_variant_id_fkey"
@@ -1624,6 +1658,7 @@ export type Database = {
           updated_at: string | null
           variant_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "products_category_id_fkey"
@@ -1653,6 +1688,7 @@ export type Database = {
           variant_id: string | null
           variant_label: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "product_variants_product_id_fkey"
@@ -1738,6 +1774,7 @@ export type Database = {
           variant_id: string | null
           variant_label: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       store_products: {
@@ -1766,6 +1803,7 @@ export type Database = {
           status: Database["public"]["Enums"]["product_status"] | null
           variant_count: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "products_category_id_fkey"
@@ -1788,6 +1826,7 @@ export type Database = {
           stock: number | null
           variant_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "product_variants_product_id_fkey"
@@ -1849,7 +1888,7 @@ export type Database = {
         Returns: Json
       }
       admin_home_attention: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           getnet_pending: number
           low_stock: number
@@ -1865,7 +1904,7 @@ export type Database = {
         }[]
       }
       admin_order_counts: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           all_orders: number
           done: number
@@ -1894,7 +1933,10 @@ export type Database = {
         }[]
       }
       apply_order_stock: { Args: { p_order_id: string }; Returns: boolean }
-      can_manage_appearance: { Args: never; Returns: boolean }
+      can_manage_appearance: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       cancel_order: {
         Args: { p_order_id: string; p_reason?: string }
         Returns: number
@@ -1938,11 +1980,17 @@ export type Database = {
         Args: { p: Database["public"]["Enums"]["fulfillment_status"] }
         Returns: string
       }
-      generate_ean13: { Args: never; Returns: string }
-      global_discount_percent: { Args: never; Returns: number }
-      is_admin: { Args: never; Returns: boolean }
-      is_developer: { Args: never; Returns: boolean }
-      link_my_guest_orders: { Args: never; Returns: number }
+      generate_ean13: { Args: Record<PropertyKey, never>; Returns: string }
+      global_discount_percent: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_developer: { Args: Record<PropertyKey, never>; Returns: boolean }
+      link_my_guest_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       log_order_event: {
         Args: {
           p_from?: Database["public"]["Enums"]["fulfillment_status"]
@@ -1991,6 +2039,10 @@ export type Database = {
       }
       set_installments_mp_fallback: {
         Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_nave_enabled: {
+        Args: { p_enabled: boolean; p_plan: string }
         Returns: undefined
       }
       set_order_status: {
@@ -2043,6 +2095,7 @@ export type Database = {
         | "efectivo"
         | "transferencia"
         | "getnet"
+        | "nave"
       payment_status: "pending" | "approved" | "rejected" | "cancelled"
       product_status: "draft" | "active" | "archived"
       shipping_carrier: "correo_argentino" | "andreani" | "oca" | "otra"
@@ -2216,6 +2269,7 @@ export const Constants = {
         "efectivo",
         "transferencia",
         "getnet",
+        "nave",
       ],
       payment_status: ["pending", "approved", "rejected", "cancelled"],
       product_status: ["draft", "active", "archived"],

@@ -11,6 +11,7 @@ import {
   INSTALLMENTS_UNAVAILABLE_MESSAGE,
   itemsSchema,
   PAYMENTS_UNAVAILABLE_MESSAGE,
+  PROVIDER_UNAVAILABLE_MESSAGE,
   type CheckoutResult,
   type CouponCheckResult,
 } from "@/lib/checkout-schema";
@@ -18,13 +19,22 @@ import { allowCouponAttempt } from "@/lib/coupon-rate-limit";
 import { COUPON_RATE_LIMIT_MESSAGE, couponErrorMessage, type CouponQuote, type CouponQuoteError } from "@/lib/coupons";
 import { createPreference, isTestCredentials, mpDate, type PreferenceInput } from "@/lib/mercadopago";
 import { createOrderToken, orderPath } from "@/lib/order-token";
-import { GETNET_INTENT_EXPIRES, GETNET_INTENT_TTL_MS, paymentAvailability } from "@/lib/payments/config";
+import {
+  GETNET_INTENT_EXPIRES,
+  GETNET_INTENT_TTL_MS,
+  NAVE_REQUEST_DURATION_S,
+  NAVE_REQUEST_TTL_MS,
+  paymentAvailability,
+} from "@/lib/payments/config";
 import { createPaymentIntent, getnetOrderReference } from "@/lib/payments/getnet";
 import { preferenceItems, preferencePaymentMethods } from "@/lib/payments/mp-preference";
+import { createPaymentRequest, naveNotificationUrl } from "@/lib/payments/nave";
 import {
   availablePlans,
   installmentsFallback,
+  PAYMENT_PROVIDERS,
   providerFor,
+  providersFor,
   type PaymentPlan,
   type PaymentProvider,
 } from "@/lib/payments/routing";
@@ -40,40 +50,54 @@ const GENERIC_ERROR = "No pudimos iniciar el pago. Probá de nuevo en unos minut
 type CheckoutData = z.output<ReturnType<typeof checkoutSchemaFor>>;
 type AdminClient = ReturnType<typeof createAdminClient>;
 
-/** Solo la forma de pago, para elegir el proveedor ANTES de validar el resto. */
-const planPeek = z.object({ paymentPlan: z.enum(["single", "installments"]).optional() }).loose();
+/** Solo la forma de pago y el medio elegido, para saber quién cobra ANTES de validar el resto. */
+const planPeek = z
+  .object({
+    paymentPlan: z.enum(["single", "installments"]).optional(),
+    paymentProvider: z.enum(PAYMENT_PROVIDERS).optional(),
+  })
+  .loose();
 
 /**
  * "Ir a pagar".
  *
  * 1. Elige el proveedor según la forma de pago (src/lib/payments/routing.ts):
- *    1 pago → Mercado Pago; cuotas → Getnet (o Mercado Pago de respaldo).
+ *    1 pago → Mercado Pago; cuotas → Getnet (o Mercado Pago de respaldo); o
+ *    Naranja X si el cliente la eligió en "¿Con qué pagás?" y está
+ *    disponible para ese plan.
  * 2. Valida los datos (zod). Si cobra Getnet, también DNI y facturación.
  * 3. create_order (en la base): precios de store_variants (con el mayor
  *    descuento vigente), envío de Configuración, forma de pago, verifica
  *    stock. El total lo calcula la base.
- * 4. Crea el pago con lo GUARDADO en el pedido: payment intent de Getnet o
- *    preferencia de Mercado Pago (1 pago: máximo 1 cuota; cuotas: las elegidas).
+ * 4. Crea el pago con lo GUARDADO en el pedido: payment intent de Getnet,
+ *    preferencia de Mercado Pago (1 pago: máximo 1 cuota; cuotas: las
+ *    elegidas) o payment request de Naranja X.
  *    Si Getnet no responde y el respaldo está prendido, el MISMO pedido pasa a
  *    Mercado Pago (se cambia payment_provider antes de crear la preferencia).
  * 5. Devuelve el link de pago; el navegador redirige.
  *
  * El pago NO se confirma acá ni al volver: solo el webhook del proveedor
- * (src/app/api/getnet/webhook o src/app/api/mercadopago/webhook) lo
- * confirma y descuenta stock, y cada uno solo los pedidos de su proveedor.
+ * (src/app/api/{getnet,mercadopago,nave}/webhook) lo confirma y descuenta
+ * stock, y cada uno solo los pedidos de su proveedor.
  */
 export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const settings = await getStoreSettings();
   const availability = paymentAvailability(settings);
   // Sin ninguna forma de pago disponible: no se crea ningún pedido; se ofrece WhatsApp.
   if (availablePlans(availability).length === 0) {
-    console.warn("[checkout] pagos online no disponibles: faltan credenciales de Mercado Pago y Getnet");
+    console.warn("[checkout] pagos online no disponibles: no hay ningún medio de pago configurado");
     return { ok: false, error: PAYMENTS_UNAVAILABLE_MESSAGE, paymentsUnavailable: true };
   }
 
-  const plan: PaymentPlan = planPeek.safeParse(input).data?.paymentPlan ?? "single";
-  const provider = providerFor(plan, availability);
+  const peek = planPeek.safeParse(input).data;
+  const plan: PaymentPlan = peek?.paymentPlan ?? "single";
+  const chosen = peek?.paymentProvider ?? null;
+  const provider = providerFor(plan, availability, chosen);
   if (!provider) {
+    if (chosen && providersFor(plan, availability).length > 0) {
+      // El plan sigue, pero el medio elegido no (por ejemplo, se apagó Naranja X).
+      return { ok: false, providerChanged: true, error: PROVIDER_UNAVAILABLE_MESSAGE };
+    }
     // Esa forma de pago ya no está (por ejemplo, se apagaron las cuotas).
     return { ok: false, planChanged: true, error: INSTALLMENTS_UNAVAILABLE_MESSAGE };
   }
@@ -200,6 +224,9 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const orderUrl = orderPath(orderId, token);
   const start = { supabase, orderId, orderNumber, orderUrl, returnUrl, data };
 
+  // Naranja X: sin respaldo (si falla, el cliente puede elegir otro medio y volver a intentar).
+  if (provider === "nave") return startNavePayment({ ...start, notifyBase });
+
   if (provider === "getnet") {
     const getnet = await startGetnetPayment({ ...start, billing: billing! });
     if (getnet.ok || !("getnetFailed" in getnet)) return getnet;
@@ -310,6 +337,93 @@ async function startGetnetPayment({
     // Getnet no respondió o rechazó el intent: startCheckout decide si va el respaldo.
     console.error("[checkout] getnet", e instanceof Error ? e.message : "error");
     return { ok: false, error: GENERIC_ERROR, getnetFailed: true };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Naranja X (Nave): payment request, modo redirect
+// ---------------------------------------------------------------------------
+
+async function startNavePayment({
+  supabase,
+  orderId,
+  orderNumber,
+  orderUrl,
+  returnUrl,
+  notifyBase,
+  data,
+}: PaymentStart & { notifyBase: string }): Promise<CheckoutResult> {
+  // Lo GUARDADO en el pedido (lo calculó la base): en cuotas ya es el precio
+  // de lista. Los ítems salen de preferenceItems(), que suman exacto el total.
+  // A CONFIRMAR con Nave: no hay un campo para fijar o limitar las cuotas
+  // (el cliente las elegiría en la página de Nave).
+  const [{ data: order }, { data: items }] = await Promise.all([
+    supabase.from("orders").select("shipping_cost, discount_total, coupon_code, total").eq("id", orderId).single(),
+    supabase
+      .from("order_items")
+      .select("id, product_name, variant_label, unit_price, quantity")
+      .eq("order_id", orderId)
+      .order("product_name"),
+  ]);
+  if (!order || !items?.length) {
+    console.error("[checkout] no se pudo releer el pedido", orderId);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+
+  const total = Number(order.total);
+  const expiresAt = new Date(Date.now() + NAVE_REQUEST_TTL_MS);
+  let notificationUrl: string;
+  try {
+    notificationUrl = naveNotificationUrl(notifyBase, orderId);
+  } catch (e) {
+    // Para Leo: falta ORDER_LINK_SECRET (la clave del aviso se deriva de ella).
+    console.error("[checkout]", e instanceof Error ? e.message : e);
+    return { ok: false, error: GENERIC_ERROR };
+  }
+
+  try {
+    const request = await createPaymentRequest({
+      orderId,
+      total,
+      items: preferenceItems(
+        {
+          orderNumber,
+          total,
+          shippingCost: Number(order.shipping_cost),
+          discountTotal: Number(order.discount_total),
+          couponCode: order.coupon_code,
+        },
+        items.map((i) => ({
+          id: i.id,
+          productName: i.product_name,
+          variantLabel: i.variant_label,
+          unitPrice: Number(i.unit_price),
+          quantity: i.quantity,
+        })),
+      ),
+      customer: { name: data.name, email: data.email, phone: data.phone },
+      callbackUrl: returnUrl,
+      notificationUrl,
+      durationS: NAVE_REQUEST_DURATION_S,
+    });
+
+    // Sin la solicitud guardada, el webhook no podría consultar el pago: mejor no mandar a pagar.
+    const { error } = await supabase
+      .from("orders")
+      .update({
+        payment_intent_id: request.id,
+        payment_redirect_url: request.checkoutUrl,
+        payment_expires_at: expiresAt.toISOString(),
+      })
+      .eq("id", orderId);
+    if (error) {
+      console.error("[checkout] no se pudo guardar el pago de Naranja X", orderId, error.code);
+      return { ok: false, error: GENERIC_ERROR };
+    }
+    return { ok: true, redirectUrl: request.checkoutUrl, orderUrl };
+  } catch (e) {
+    console.error("[checkout] nave", e instanceof Error ? e.message : "error");
+    return { ok: false, error: GENERIC_ERROR };
   }
 }
 

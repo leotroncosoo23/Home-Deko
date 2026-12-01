@@ -20,6 +20,7 @@ import {
 } from "@/lib/checkout-schema";
 import { globalDiscountCouponNotice, type AppliedCoupon } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
+import type { PaymentProvider } from "@/lib/payments/routing";
 import {
   cartTotals,
   getPrices,
@@ -32,7 +33,7 @@ import {
 } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 import { lineDiscountTag, linePrices, PriceBlock } from "../price-block";
-import { PaymentPlanPicker } from "./payment-plan";
+import { PaymentMethodPicker, PaymentPlanPicker, whoCharges } from "./payment-plan";
 import { CouponField } from "./coupon-field";
 import { WhatsAppIcon } from "../whatsapp-icon";
 import { ErrorText, Field } from "../form-field";
@@ -54,8 +55,11 @@ export type StoreInfo = {
   payment: CheckoutPayment;
 };
 
-/** Lo que el formulario necesita saber del proveedor de una forma de pago. */
+/** Lo que el formulario necesita saber de un proveedor (solo textos). */
 export type PlanPayment = {
+  provider: PaymentProvider;
+  /** "Mercado Pago", "Getnet", "Naranja X". */
+  name: string;
   /** Getnet: pide DNI y dirección de facturación. */
   requiresBilling: boolean;
   payButton: string;
@@ -63,12 +67,18 @@ export type PlanPayment = {
   secureNote: string;
   /** "Pagás en la página de Mercado Pago". */
   where: string;
+  /** "¿Con qué pagás?": qué se puede usar ("Tarjeta de crédito o débito"). */
+  methodNote: string;
 };
 
-/** null = esa forma de pago no se puede ofrecer (falta quien la cobre). Las dos null → WhatsApp. */
+/**
+ * Quién puede cobrar cada forma de pago, en orden (el primero va por
+ * defecto). Vacía = esa forma de pago no se ofrece. Las dos vacías → WhatsApp.
+ * Con más de uno, el cliente elige en "¿Con qué pagás?".
+ */
 export type CheckoutPayment = {
-  single: PlanPayment | null;
-  installments: PlanPayment | null;
+  single: PlanPayment[];
+  installments: PlanPayment[];
 };
 
 /** La cuenta del cliente logueado (para completar el formulario solo). */
@@ -134,6 +144,7 @@ const FIELD_ORDER: CheckoutFieldName[] = [
   "billingNumber",
   "billingPostalCode",
   "installments",
+  "paymentProvider",
   "acceptTerms",
 ];
 
@@ -176,13 +187,15 @@ export function CheckoutForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [redirecting, setRedirecting] = useState(false);
   // Forma de pago: 1 pago (por defecto) o cuotas, con la cantidad más alta
-  // permitida. Cada una tiene su proveedor; la que no tiene quién la cobre no
-  // se ofrece (sin Mercado Pago no hay "1 pago").
+  // permitida. Cada una tiene sus proveedores; la que no tiene quién la cobre
+  // no se ofrece (sin Mercado Pago ni Naranja X no hay "1 pago").
   const payment = store.payment;
-  const choices = payment.installments ? installmentChoices(pricing) : [];
-  const singleAvailable = payment.single !== null;
+  const choices = payment.installments.length > 0 ? installmentChoices(pricing) : [];
+  const singleAvailable = payment.single.length > 0;
   const [plan, setPlan] = useState<PaymentPlan>(singleAvailable ? "single" : "installments");
   const [installments, setInstallments] = useState<InstallmentCount>(choices.at(-1) ?? 6);
+  // "¿Con qué pagás?": null = el primero del plan (el de siempre).
+  const [chosenProvider, setChosenProvider] = useState<PaymentProvider | null>(null);
   // El servidor puede avisar que los pagos no están disponibles aunque la
   // página se haya cargado antes con el pago activo.
   const [unavailable, setUnavailable] = useState(!singleAvailable && choices.length === 0);
@@ -252,6 +265,8 @@ export function CheckoutForm({
       // Solo la elección: el total lo calcula la base (create_order).
       paymentPlan: onInstallments ? ("installments" as const) : ("single" as const),
       installments: onInstallments ? installments : undefined,
+      // Solo si el cliente tuvo para elegir: si no, decide el servidor (como siempre).
+      paymentProvider: planProviders.length > 1 ? current?.provider : undefined,
       items: getCartSnapshot(),
     };
     // Primero en el navegador, para avisar rápido. El servidor valida otra vez.
@@ -290,6 +305,12 @@ export function CheckoutForm({
         showErrors({ installments: result.error }, result.error);
         return;
       }
+      if (result.providerChanged) {
+        // El medio elegido ya no está para ese plan: vuelve al de siempre y avisa.
+        setChosenProvider(null);
+        showErrors({ paymentProvider: result.error }, result.error);
+        return;
+      }
       if (result.couponError) {
         // El cupón dejó de valer: se quita, y el motivo queda junto al campo.
         setCoupon(null);
@@ -323,8 +344,10 @@ export function CheckoutForm({
   const installmentsTotal = planTotal(listTotals, "installments") + shipping;
   const onInstallments = choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
   const total = onInstallments ? installmentsTotal : singleTotal;
-  // Quién cobra lo elegido (textos del botón, DNI y facturación si es Getnet).
-  const current = onInstallments ? payment.installments : payment.single;
+  // Quién cobra lo elegido (textos del botón, DNI y facturación si es Getnet):
+  // el medio elegido si está para este plan; si no, el primero.
+  const planProviders = onInstallments ? payment.installments : payment.single;
+  const current = planProviders.find((p) => p.provider === chosenProvider) ?? planProviders[0] ?? null;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
@@ -579,11 +602,11 @@ export function CheckoutForm({
           </ul>
 
           {/* Forma de pago: solo con cuotas disponibles (prendidas y con quien las cobre) */}
-          {choices.length > 0 && payment.installments && (
+          {choices.length > 0 && (
             <PaymentPlanPicker
               choices={choices}
-              singleNote={payment.single?.where ?? null}
-              installmentsNote={payment.installments.where}
+              singleNote={singleAvailable ? whoCharges(payment.single) : null}
+              installmentsNote={whoCharges(payment.installments)}
               plan={onInstallments ? "installments" : "single"}
               installments={installments}
               onChange={(p, n) => {
@@ -595,6 +618,19 @@ export function CheckoutForm({
               installmentsTotal={installmentsTotal}
               couponCode={coupon?.code ?? null}
               error={errors.installments}
+            />
+          )}
+
+          {/* "¿Con qué pagás?": solo si este plan tiene más de un medio (Naranja X prendida) */}
+          {planProviders.length > 1 && current && (
+            <PaymentMethodPicker
+              methods={planProviders}
+              selected={current.provider}
+              onChange={(provider) => {
+                setChosenProvider(provider);
+                if (errors.paymentProvider) setErrors((e) => ({ ...e, paymentProvider: undefined }));
+              }}
+              error={errors.paymentProvider}
             />
           )}
 

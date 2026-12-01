@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { SearchCheck } from "lucide-react";
+import { useState, useTransition } from "react";
+import { Loader2, SearchCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,7 +13,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { verifyNavePayment } from "../../actions";
 import { CopyButton } from "./copy-button";
+
+/**
+ * "Verificar pago" (Naranja X): a diferencia de Getnet, Nave tiene consulta
+ * de estado, así que el botón pregunta a Nave y aplica lo que responda (lo
+ * mismo que haría el webhook si el aviso no llegó). Nunca aprueba sin que
+ * Nave confirme el pago por el total del pedido.
+ */
+export function VerifyNavePaymentButton({ orderId }: { orderId: string }) {
+  const [pending, startTransition] = useTransition();
+  function verify() {
+    startTransition(async () => {
+      try {
+        const result = await verifyNavePayment(orderId);
+        if (result.ok) toast.success(result.message);
+        else toast.error(result.error);
+      } catch {
+        toast.error("No se pudo verificar. Revisá tu conexión e intentá de nuevo.");
+      }
+    });
+  }
+  return (
+    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={verify} disabled={pending}>
+      {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SearchCheck className="size-4" aria-hidden />}
+      Verificar pago en Naranja X
+    </Button>
+  );
+}
 
 /**
  * "Verificar pago" (Getnet). La doc oficial de Getnet Web Checkout no

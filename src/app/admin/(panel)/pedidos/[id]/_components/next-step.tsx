@@ -48,7 +48,7 @@ export type NextStepOrder = {
   reviewReason: string | null;
   /** El medio de pago aprobó, pero algo no coincidía (se puede confirmar a mano). */
   canApproveManually: boolean;
-  /** "Getnet" | "Mercado Pago" (con el que se inició el pago). */
+  /** "Mercado Pago" | "Getnet" | "Naranja X" (con el que se inició el pago). */
   providerName: string;
   /** Cómo devolver el dinero (paymentCopy().refundHow). */
   refundHow: string;

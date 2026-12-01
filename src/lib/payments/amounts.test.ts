@@ -3,12 +3,13 @@ import { withGlobalDiscount } from "@/lib/global-discount";
 import { cartTotals, planTotal, type PricingSettings } from "@/lib/pricing";
 import { buildIntentBody } from "./getnet";
 import { preferenceItems, preferenceItemsTotal, preferencePaymentMethods, type SavedItem } from "./mp-preference";
+import { buildPaymentRequestBody } from "./nave";
 
 /**
  * MISMO MONTO en todos lados: el carrito (cartTotals), lo que guarda
  * create_order (mismos números que supabase/tests/descuento_general.sql) y lo
- * que se manda a Mercado Pago (suma de la preferencia) o a Getnet (amount en
- * centavos).
+ * que se manda a Mercado Pago (suma de la preferencia), a Getnet (amount en
+ * centavos) o a Naranja X (amount en texto con 2 decimales).
  *
  *   A: 38.000 sin oferta, 1 unidad
  *   B: 10.000 con oferta del 10 %, 2 unidades
@@ -99,6 +100,41 @@ describe("cuotas (Getnet, o Mercado Pago de respaldo)", () => {
     );
     expect(preferenceItemsTotal(items)).toBe(91920);
     expect(preferencePaymentMethods("installments", 6)).toMatchObject({ installments: 6, default_installments: 6 });
+  });
+});
+
+describe("Naranja X (1 pago o cuotas): el mismo total, en texto con 2 decimales", () => {
+  const totals = cartTotals(lines, S, SHIPPING);
+  const naveBody = (total: number, plan: "single" | "installments") =>
+    buildPaymentRequestBody(
+      {
+        orderId: "00000000-0000-4000-8000-000000001004",
+        total,
+        items: preferenceItems(
+          { orderNumber: 1004, total, shippingCost: SHIPPING, discountTotal: 0, couponCode: null },
+          savedItems(plan),
+        ),
+        customer: { name: "prueba Cliente", email: "prueba@example.com", phone: "2945123456" },
+        callbackUrl: "https://www.homedekotrevelin.com/pedido/x?t=y",
+        notificationUrl: "https://www.homedekotrevelin.com/api/nave/webhook?pedido=x&clave=y",
+        durationS: 7200,
+      },
+      "prueba-pos",
+    );
+  const productsSum = (body: ReturnType<typeof naveBody>) =>
+    body.transactions[0].products.reduce((s, p) => s + Math.round(Number(p.unit_price.value) * 100) * p.quantity, 0) /
+    100;
+
+  it("1 pago: 66.400 (con el descuento general)", () => {
+    const body = naveBody(totals.contado, "single");
+    expect(body.transactions[0].amount.value).toBe("66400.00");
+    expect(productsSum(body)).toBe(66400);
+  });
+
+  it("cuotas: 91.920 (precio de lista)", () => {
+    const body = naveBody(planTotal(totals, "installments"), "installments");
+    expect(body.transactions[0].amount.value).toBe("91920.00");
+    expect(productsSum(body)).toBe(91920);
   });
 });
 

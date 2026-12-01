@@ -27,6 +27,9 @@ export type AdminSettings = {
   installmentsMax: InstallmentCount;
   /** Respaldo de cuotas por Mercado Pago (tarjeta "Pagos", solo desarrollador). */
   installmentsMpFallback: boolean;
+  /** Naranja X para 1 pago / para cuotas (tarjeta "Pagos", solo desarrollador). */
+  naveSingleEnabled: boolean;
+  naveInstallmentsEnabled: boolean;
   /** Descuento general (Precios). */
   globalDiscount: GlobalDiscountSettings;
 };

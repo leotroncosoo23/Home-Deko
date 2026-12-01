@@ -32,7 +32,7 @@ export const STORE_SETTINGS_TAG = "store-settings";
 
 /** Columnas que se pueden leer desde la tienda (ver el grant en la migración). */
 export const STORE_SETTINGS_COLUMNS =
-  "id, is_launched, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
+  "id, is_launched, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
 
 export type StoreSettings = {
   id: string;
@@ -65,6 +65,9 @@ export type StoreSettings = {
   installmentsMax: InstallmentCount;
   /** Cuotas por Mercado Pago si Getnet no está (solo lo cambia el desarrollador). */
   installmentsMpFallback: boolean;
+  /** Naranja X para 1 pago / para cuotas (solo lo cambia el desarrollador). */
+  naveSingleEnabled: boolean;
+  naveInstallmentsEnabled: boolean;
   /** Descuento general (Configuración → Precios). Ver src/lib/global-discount.ts. */
   globalDiscount: GlobalDiscountSettings;
 };
@@ -89,6 +92,8 @@ type Row = {
   installments_enabled: boolean;
   installments_max: number;
   installments_mp_fallback: boolean;
+  nave_single_enabled: boolean;
+  nave_installments_enabled: boolean;
   global_discount_enabled: boolean;
   global_discount_percent: number;
   global_discount_label: string;
@@ -119,6 +124,8 @@ export function mapStoreSettings(row: Row): StoreSettings {
     installmentsEnabled: row.installments_enabled,
     installmentsMax: toInstallmentCount(row.installments_max),
     installmentsMpFallback: row.installments_mp_fallback,
+    naveSingleEnabled: row.nave_single_enabled,
+    naveInstallmentsEnabled: row.nave_installments_enabled,
     globalDiscount: {
       enabled: row.global_discount_enabled,
       percent: Number(row.global_discount_percent),
@@ -163,8 +170,8 @@ export function pricingFrom(s: StoreSettings): PricingSettings {
   if (preview) return preview;
   return {
     listSurchargePercent: s.listSurchargePercent,
-    // Las cuotas se anuncian solo si alguien las puede cobrar (Getnet, o
-    // Mercado Pago con el respaldo prendido): ver src/lib/payments/routing.ts.
+    // Las cuotas se anuncian solo si alguien las puede cobrar (Getnet,
+    // Mercado Pago con el respaldo prendido o Naranja X): ver src/lib/payments/routing.ts.
     installmentsEnabled: s.installmentsEnabled && providerFor("installments", paymentAvailability(s)) !== null,
     installmentsMax: s.installmentsMax,
   };
@@ -238,8 +245,8 @@ export function datosComercio(s: StoreSettings): DatosComercio {
     envioDomicilio: formatPrice(s.shippingCost),
     // Opcional (no es un dato legal obligatorio): vacío = la frase no aparece.
     despacho: s.dispatchTime.trim(),
-    // Quién procesa los pagos: "Mercado Pago", "Getnet" o los dos.
-    procesador: processorNames(),
+    // Quién procesa los pagos: los medios que la tienda usa hoy ("Mercado Pago o Getnet"…).
+    procesador: processorNames(paymentAvailability(s)),
   };
 }
 
@@ -261,7 +268,7 @@ export type DatosTienda = {
   whatsapp: { numero: string; href: string } | null;
   instagram: { usuario: string; href: string } | null;
   tiktok: { usuario: string; href: string } | null;
-  /** Quién procesa los pagos: "Mercado Pago", "Getnet" o "Mercado Pago o Getnet". */
+  /** Quién procesa los pagos: "Mercado Pago", "Mercado Pago o Getnet", "Mercado Pago, Getnet o Naranja X"… */
   procesador: string;
   /** Frase sobre 1 pago y cuotas (paymentMethodsSentence()). */
   cuotas: string;
@@ -275,7 +282,7 @@ export function datosTienda(s: StoreSettings, mensajeWhatsApp?: string): DatosTi
     direccion: s.storeAddress.trim() || null,
     horarios: s.storeHours.trim() || null,
     cambiosDias: s.exchangeDays,
-    procesador: processorNames(),
+    procesador: processorNames(paymentAvailability(s)),
     cuotas: paymentMethodsSentence(),
     email: s.contactEmail.trim() || null,
     whatsapp: whatsapp ? { numero: formatWhatsApp(s.whatsapp), href: whatsapp } : null,

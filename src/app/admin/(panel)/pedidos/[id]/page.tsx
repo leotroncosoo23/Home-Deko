@@ -25,6 +25,7 @@ import { formatARS } from "@/lib/format";
 import { customerMessage, whatsappToCustomer } from "@/lib/order-messages";
 import { customerOrderUrl } from "@/lib/order-token";
 import { paymentCopy } from "@/lib/payments/config";
+import { parseProvider } from "@/lib/payments/routing";
 import { paymentPlanLabel } from "@/lib/pricing";
 import { publicImageUrl } from "@/lib/storage";
 import { getOrderDetail, type OrderDetail, type OrderEvent } from "../data";
@@ -42,7 +43,7 @@ import { CancelOrderButton } from "./_components/cancel-order";
 import { CopyButton } from "./_components/copy-button";
 import { NextStep, type NextStepOrder } from "./_components/next-step";
 import { PrintButtons } from "./_components/print-buttons";
-import { VerifyPaymentButton } from "./_components/verify-payment";
+import { VerifyNavePaymentButton, VerifyPaymentButton } from "./_components/verify-payment";
 import { WhatsAppButton } from "./_components/whatsapp-button";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -68,8 +69,10 @@ async function OrderDetailContent({ id }: { id: string }) {
   const pickup = order.delivery_method === "pickup";
   const approved = order.payment_status === "approved";
   // Proveedor con el que se INICIÓ este pago (no el activo hoy).
-  const getnet = order.payment_provider === "getnet";
-  const copy = paymentCopy(getnet ? "getnet" : "mercadopago");
+  const provider = parseProvider(order.payment_provider);
+  const getnet = provider === "getnet";
+  const nave = provider === "nave";
+  const copy = paymentCopy(provider);
   const providerStatus = order.provider_status ?? order.mp_status;
   const paymentId = order.payment_id ?? order.mp_payment_id;
   const orderUrl = customerOrderUrl(order.id);
@@ -304,12 +307,12 @@ async function OrderDetailContent({ id }: { id: string }) {
                 </span>
               </p>
             )}
-            {getnet && order.payment_intent_id && (
+            {(getnet || nave) && order.payment_intent_id && (
               <p className="flex items-center justify-between gap-2">
                 <span className="text-muted-foreground">Código del pago</span>
                 <span className="flex min-w-0 items-center gap-1">
                   <span className="truncate font-mono text-xs">{order.payment_intent_id}</span>
-                  <CopyButton text={order.payment_intent_id} label="Copiar el código del pago de Getnet" />
+                  <CopyButton text={order.payment_intent_id} label={`Copiar el código del pago de ${copy.name}`} />
                 </span>
               </p>
             )}
@@ -327,6 +330,7 @@ async function OrderDetailContent({ id }: { id: string }) {
             {getnet && order.payment_intent_id && !approved && (
               <VerifyPaymentButton intentId={order.payment_intent_id} paymentId={paymentId} />
             )}
+            {nave && order.payment_intent_id && !approved && <VerifyNavePaymentButton orderId={order.id} />}
           </SectionCard>
 
           {showCancel && (

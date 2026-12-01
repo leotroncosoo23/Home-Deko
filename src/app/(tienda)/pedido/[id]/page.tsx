@@ -13,6 +13,7 @@ import { publicImageUrl } from "@/lib/storage";
 import { STORE_CONTAINER } from "@/lib/store-layout";
 import { ALL_PRODUCTS_LINK, CHECKOUT_PATH } from "@/lib/store-nav";
 import { paymentCopy } from "@/lib/payments/config";
+import { parseProvider } from "@/lib/payments/routing";
 import { getStoreSettings, whatsappLink } from "@/lib/store-settings";
 import { cn } from "@/lib/utils";
 import { getGuestOrder, type GuestOrder } from "./data";
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
 
 /**
  * /pedido/[id]?t=... — a donde vuelve el cliente desde la página de pago
- * (Getnet o Mercado Pago).
+ * (Mercado Pago, Getnet o Naranja X).
  *
  * Muestra el estado REAL del pedido en la base (que solo cambia el
  * webhook), nunca lo que diga la URL de regreso.
@@ -48,13 +49,13 @@ type View = {
   text: string;
   poll?: boolean;
   retry?: boolean;
-  /** Getnet: volver a la MISMA página de pago para probar con otra tarjeta. */
+  /** Getnet o Naranja X: volver a la MISMA página de pago para probar con otra tarjeta. */
   retryUrl?: string | null;
 };
 
 function viewFor(order: GuestOrder): View {
   const pickup = order.delivery_method === "pickup";
-  const provider = paymentCopy(order.payment_provider === "mercadopago" ? "mercadopago" : "getnet").name;
+  const provider = paymentCopy(parseProvider(order.payment_provider)).name;
   // Estado tal como lo informó el proveedor (los pedidos viejos de MP, en mp_status).
   const providerStatus = order.provider_status ?? order.mp_status;
   const expiresAt = order.payment_expires_at ?? order.mp_expires_at;
