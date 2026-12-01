@@ -4,7 +4,7 @@ import { CheckoutSkeleton, CheckoutView } from "@/components/store/checkout/chec
 import type { PlanPayment, StoreInfo } from "@/components/store/checkout/checkout-form";
 import { getMyAccount } from "@/lib/account";
 import { paymentAvailability, paymentCopy } from "@/lib/payments/config";
-import { providerFor, type PaymentPlan } from "@/lib/payments/routing";
+import { providersFor, type PaymentPlan } from "@/lib/payments/routing";
 import { STORE_CONTAINER } from "@/lib/store-layout";
 import { getStoreSettings, whatsappLink } from "@/lib/store-settings";
 import { cn } from "@/lib/utils";
@@ -15,9 +15,11 @@ export const metadata: Metadata = {
 };
 
 /**
- * /finalizar-compra — checkout. Cada forma de pago tiene su proveedor
+ * /finalizar-compra — checkout. Cada forma de pago tiene sus proveedores
  * (src/lib/payments/routing.ts): 1 pago → Mercado Pago; cuotas → Getnet (o
- * Mercado Pago de respaldo). Lo que no se puede cobrar no se ofrece.
+ * Mercado Pago de respaldo); y Naranja X como otra opción si está prendida
+ * para ese plan (el cliente elige en "¿Con qué pagás?"). Lo que no se puede
+ * cobrar no se ofrece.
  *
  * El servidor aporta los datos de Configuración (envío, local, WhatsApp) y,
  * si el cliente inició sesión, los datos de su cuenta para completar el
@@ -28,19 +30,21 @@ export const metadata: Metadata = {
 export default async function CheckoutPage() {
   const settings = await getStoreSettings();
   const availability = paymentAvailability(settings);
-  // Solo textos: ninguna credencial llega al navegador.
-  const planPayment = (plan: PaymentPlan): PlanPayment | null => {
-    const provider = providerFor(plan, availability);
-    if (!provider) return null;
-    const copy = paymentCopy(provider);
-    return {
-      requiresBilling: copy.requiresBilling,
-      payButton: copy.payButton,
-      redirecting: copy.redirecting,
-      secureNote: copy.secureNote,
-      where: copy.where,
-    };
-  };
+  // Solo textos: ninguna credencial llega al navegador. El primero de cada lista es el que va por defecto.
+  const planPayment = (plan: PaymentPlan): PlanPayment[] =>
+    providersFor(plan, availability).map((provider) => {
+      const copy = paymentCopy(provider);
+      return {
+        provider,
+        name: copy.name,
+        requiresBilling: copy.requiresBilling,
+        payButton: copy.payButton,
+        redirecting: copy.redirecting,
+        secureNote: copy.secureNote,
+        where: copy.where,
+        methodNote: copy.methodNote,
+      };
+    });
   const store: StoreInfo = {
     storeAddress: settings.storeAddress,
     storeHours: settings.storeHours,

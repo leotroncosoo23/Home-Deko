@@ -8,22 +8,31 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { setInstallmentsMpFallback, testPaymentConnection, type ConnectionResult } from "../payment-actions";
+import {
+  setInstallmentsMpFallback,
+  setNaveEnabled,
+  testPaymentConnection,
+  type ConnectionResult,
+} from "../payment-actions";
 
 export type ProviderStatus = {
-  provider: "mercadopago" | "getnet";
+  provider: "mercadopago" | "getnet" | "nave";
   name: string;
   configured: boolean;
   /** Nombres de las variables que faltan (nunca valores). */
   missing: string[];
-  /** Solo Getnet: "Sandbox (homologación)" / "Producción". */
+  /** Getnet y Naranja X: "Sandbox (homologación)" / "Producción". */
   env: string | null;
   webhookUrl: string | null;
+  /** Una aclaración debajo (por ejemplo, de dónde sale la URL del webhook). */
+  note?: string;
 };
 
 export type PaymentsStatus = {
   providers: ProviderStatus[];
   installmentsMpFallback: boolean;
+  naveSingleEnabled: boolean;
+  naveInstallmentsEnabled: boolean;
   /** Cuotas prendidas en Configuración → Precios. */
   installmentsEnabled: boolean;
   /** Qué ve hoy el cliente en el checkout (con la configuración de este momento). */
@@ -33,31 +42,11 @@ export type PaymentsStatus = {
 /**
  * "Pagos" — solo para el desarrollador. Estado de cada proveedor (credenciales
  * sí/no, nunca los valores), "Probar conexión" (no cobra nada), la regla de
- * qué proveedor cobra cada forma de pago y el interruptor del respaldo de
- * cuotas por Mercado Pago.
+ * qué proveedor cobra cada forma de pago y los interruptores: respaldo de
+ * cuotas por Mercado Pago y Naranja X para 1 pago / para cuotas.
  */
 export function PaymentsCard({ status }: { status: PaymentsStatus }) {
-  const [fallback, setFallback] = useState(status.installmentsMpFallback);
-  const [saving, startSaving] = useTransition();
-
-  function toggleFallback(checked: boolean) {
-    const previous = fallback;
-    setFallback(checked);
-    startSaving(async () => {
-      try {
-        const result = await setInstallmentsMpFallback(checked);
-        if (result.ok) toast.success(result.message);
-        else {
-          setFallback(previous);
-          toast.error(result.error);
-        }
-      } catch {
-        setFallback(previous);
-        toast.error("No se pudo guardar. Revisá tu conexión e intentá de nuevo.");
-      }
-    });
-  }
-
+  const naveConfigured = status.providers.find((p) => p.provider === "nave")?.configured ?? false;
   return (
     <SectionCard
       icon={CreditCard}
@@ -79,7 +68,11 @@ export function PaymentsCard({ status }: { status: PaymentsStatus }) {
           </li>
           <li>
             <span className="font-medium text-foreground">Respaldo</span> → si Getnet no está o no responde, las cuotas
-            van por Mercado Pago (solo con el interruptor de abajo).
+            van por Mercado Pago (solo con su interruptor).
+          </li>
+          <li>
+            <span className="font-medium text-foreground">Naranja X</span> → otra opción que elige el cliente («¿Con qué
+            pagás?»), en los planes donde la prendas.
           </li>
         </ul>
         <dl className="mt-1 grid gap-1 border-t pt-2 sm:grid-cols-2">
@@ -98,25 +91,86 @@ export function PaymentsCard({ status }: { status: PaymentsStatus }) {
         <ProviderBlock key={p.provider} status={p} />
       ))}
 
-      {/* Respaldo de cuotas */}
-      <div className="flex items-start justify-between gap-4 border-t pt-4">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor="payments-mp-fallback">Usar Mercado Pago para cuotas si Getnet no está disponible</Label>
-          <p id="payments-mp-fallback-help" className="text-xs text-muted-foreground">
-            Prendelo solo si la cuenta de Mercado Pago de los dueños tiene cuotas sin interés: si no, Mercado Pago le
-            cobra intereses al cliente. Apagado y sin Getnet, la opción de cuotas no aparece en la tienda.
-          </p>
-        </div>
-        <Switch
+      {/* Interruptores */}
+      <div className="flex flex-col gap-4 border-t pt-4">
+        <ToggleRow
           id="payments-mp-fallback"
-          checked={fallback}
-          onCheckedChange={(checked) => toggleFallback(checked === true)}
-          disabled={saving}
-          aria-describedby="payments-mp-fallback-help"
-          className="mt-0.5"
+          label="Usar Mercado Pago para cuotas si Getnet no está disponible"
+          help="Prendelo solo si la cuenta de Mercado Pago de los dueños tiene cuotas sin interés: si no, Mercado Pago le cobra intereses al cliente. Apagado y sin Getnet (ni Naranja X), la opción de cuotas no aparece en la tienda."
+          initial={status.installmentsMpFallback}
+          save={(enabled) => setInstallmentsMpFallback(enabled)}
+        />
+        <ToggleRow
+          id="payments-nave-single"
+          label="Naranja X para 1 pago"
+          help={`El cliente puede elegir Naranja X para pagar en 1 pago (precio contado). Ojo: a Nave no se le puede limitar las cuotas (A CONFIRMAR con Nave); si la cuenta ofrece cuotas, el cliente podría pagar en cuotas al precio de contado.${naveConfigured ? "" : " Sin credenciales de Naranja X no se ofrece aunque esté prendido."}`}
+          initial={status.naveSingleEnabled}
+          save={(enabled) => setNaveEnabled("single", enabled)}
+        />
+        <ToggleRow
+          id="payments-nave-installments"
+          label="Naranja X para cuotas"
+          help={`El cliente puede elegir Naranja X para pagar en cuotas (precio de lista). Prendelo solo si la cuenta de Nave de los dueños tiene cuotas sin interés.${naveConfigured ? "" : " Sin credenciales de Naranja X no se ofrece aunque esté prendido."}`}
+          initial={status.naveInstallmentsEnabled}
+          save={(enabled) => setNaveEnabled("installments", enabled)}
         />
       </div>
     </SectionCard>
+  );
+}
+
+/** Un interruptor que se guarda solo (y vuelve atrás si falla). */
+function ToggleRow({
+  id,
+  label,
+  help,
+  initial,
+  save,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  initial: boolean;
+  save: (enabled: boolean) => Promise<ConnectionResult>;
+}) {
+  const [checked, setChecked] = useState(initial);
+  const [saving, startSaving] = useTransition();
+
+  function toggle(next: boolean) {
+    const previous = checked;
+    setChecked(next);
+    startSaving(async () => {
+      try {
+        const result = await save(next);
+        if (result.ok) toast.success(result.message);
+        else {
+          setChecked(previous);
+          toast.error(result.error);
+        }
+      } catch {
+        setChecked(previous);
+        toast.error("No se pudo guardar. Revisá tu conexión e intentá de nuevo.");
+      }
+    });
+  }
+
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={id}>{label}</Label>
+        <p id={`${id}-help`} className="text-xs text-muted-foreground">
+          {help}
+        </p>
+      </div>
+      <Switch
+        id={id}
+        checked={checked}
+        onCheckedChange={(value) => toggle(value === true)}
+        disabled={saving}
+        aria-describedby={`${id}-help`}
+        className="mt-0.5"
+      />
+    </div>
   );
 }
 
@@ -156,6 +210,7 @@ function ProviderBlock({ status: s }: { status: ProviderStatus }) {
           </Row>
         )}
       </dl>
+      {s.note && <p className="text-xs text-muted-foreground">{s.note}</p>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" size="sm" onClick={probe} disabled={pending || !s.configured}>
           {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <PlugZap className="size-4" aria-hidden />}

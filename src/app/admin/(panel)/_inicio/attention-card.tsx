@@ -60,9 +60,12 @@ export function AttentionCard({ attention: a }: { attention: Attention }) {
       text: (
         <>
           <strong className="font-semibold">
-            {plural(a.getnetPending, "Revisar pago en Getnet (1 pedido)", "Revisar pago en Getnet (# pedidos)")}
+            {plural(a.getnetPending, "Revisar pago (1 pedido)", "Revisar pago (# pedidos)")}
           </strong>
-          <span className="text-muted-foreground"> — el cliente empezó a pagar hace más de 2 horas y Getnet no avisó.</span>
+          <span className="text-muted-foreground">
+            {" "}
+            — el cliente empezó a pagar con Getnet o Naranja X hace más de 2 horas y no llegó el aviso.
+          </span>
         </>
       ),
       href: "/admin/pedidos?estado=getnet",

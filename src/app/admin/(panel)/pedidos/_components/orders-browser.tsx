@@ -34,7 +34,7 @@ const EMPTY: Record<Tab, string> = {
   listos: "Acá van a aparecer los pedidos entregados y retirados.",
   todos: "Acá vas a ver los pedidos cuando los clientes compren en la tienda.",
   atencion: "No hay pedidos que requieran atención.",
-  getnet: "No hay pagos de Getnet para revisar.",
+  getnet: "No hay pagos de Getnet ni de Naranja X para revisar.",
 };
 
 /**

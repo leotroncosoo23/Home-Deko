@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { isDeveloper, requireAdmin } from "@/lib/auth";
 import { testMercadoPagoConnection } from "@/lib/mercadopago";
 import { testGetnetConnection } from "@/lib/payments/getnet";
+import { testNaveConnection } from "@/lib/payments/nave";
 import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { STORE_SETTINGS_TAG } from "@/lib/store-settings";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +15,7 @@ const NO_PERMISSION = "No tenés permiso para esta acción.";
 
 /**
  * "Probar conexión" (tarjeta "Pagos", solo desarrollador). No crea pagos ni
- * cobra: Getnet pide un token OAuth nuevo; Mercado Pago consulta la cuenta.
+ * cobra: Getnet y Naranja X piden un token nuevo; Mercado Pago consulta la cuenta.
  * Nada de credenciales vuelve al navegador: solo "funciona" o el motivo.
  */
 export async function testPaymentConnection(provider: unknown): Promise<ConnectionResult> {
@@ -37,7 +38,38 @@ export async function testPaymentConnection(provider: unknown): Promise<Connecti
       ? { ok: true, message: "Conexión con Getnet OK: el token se generó bien." }
       : { ok: false, error: result.error };
   }
+  if (provider === "nave") {
+    const result = await testNaveConnection();
+    return result.ok
+      ? { ok: true, message: "Conexión con Naranja X OK: el token se generó bien." }
+      : { ok: false, error: result.error };
+  }
   return { ok: false, error: "Proveedor desconocido." };
+}
+
+/**
+ * "Naranja X para 1 pago" / "Naranja X para cuotas". Lo guarda la base con
+ * set_nave_enabled(), que vuelve a exigir is_developer().
+ */
+export async function setNaveEnabled(plan: unknown, enabled: unknown): Promise<ConnectionResult> {
+  await requireAdmin();
+  if ((plan !== "single" && plan !== "installments") || typeof enabled !== "boolean") {
+    return { ok: false, error: "Valor inválido." };
+  }
+  if (!(await isDeveloper())) return { ok: false, error: NO_PERMISSION };
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_nave_enabled", { p_plan: plan, p_enabled: enabled });
+  if (error) {
+    console.error("[config] set_nave_enabled", error.code, error.message);
+    return { ok: false, error: "No se pudo guardar. Intentá de nuevo en unos segundos." };
+  }
+  // La tienda ofrece (o deja de ofrecer) Naranja X; con cuotas, cambia el "Hasta N cuotas".
+  updateTag(STORE_SETTINGS_TAG);
+  updateTag(STORE_PRODUCTS_TAG);
+  refresh();
+  const what = plan === "single" ? "1 pago" : "cuotas";
+  return { ok: true, message: enabled ? `Naranja X prendido para ${what}.` : `Naranja X apagado para ${what}.` };
 }
 
 /**

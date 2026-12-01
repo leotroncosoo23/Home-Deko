@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CART_MAX_ITEMS, CART_MAX_QTY } from "@/lib/cart";
 import { COUPON_CODE_RE, normalizeCouponCode } from "@/lib/coupons";
+import { PAYMENT_PROVIDERS } from "@/lib/payments/routing";
 import { INSTALLMENT_OPTIONS } from "@/lib/pricing";
 
 /**
@@ -131,6 +132,11 @@ const checkoutObject = z.object({
   paymentPlan: z.enum(["single", "installments"]).optional(),
   /** Cantidad de cuotas (solo con "installments"). */
   installments: z.number().int().optional(),
+  /**
+   * "¿Con qué pagás?" (solo si el plan tiene más de un medio). El servidor
+   * controla que siga disponible para ese plan (src/lib/payments/routing.ts).
+   */
+  paymentProvider: z.enum(PAYMENT_PROVIDERS).optional(),
   items: itemsSchema,
 });
 
@@ -245,6 +251,8 @@ export type CheckoutResult =
       paymentsUnavailable?: boolean;
       /** Las cuotas elegidas ya no se pueden usar (cambió la configuración): se vuelve a 1 pago. */
       planChanged?: boolean;
+      /** El medio elegido ("¿Con qué pagás?") ya no está para ese plan: se vuelve al primero. */
+      providerChanged?: boolean;
     };
 
 /** Los cupones son solo para 1 pago (create_order: cupon_solo_1_pago). */
@@ -253,6 +261,9 @@ export const COUPON_SINGLE_ONLY_MESSAGE = "El cupón es solo para pagar en 1 pag
 /** Las cuotas elegidas ya no están disponibles (create_order: cuotas_no_disponibles / cuotas_invalidas). */
 export const INSTALLMENTS_UNAVAILABLE_MESSAGE =
   "Esa cantidad de cuotas ya no está disponible. Elegí otra forma de pago y volvé a intentar.";
+
+/** El medio de pago elegido ya no está disponible (cambió la configuración). */
+export const PROVIDER_UNAVAILABLE_MESSAGE = "Ese medio de pago ya no está disponible. Elegí otro y volvé a intentar.";
 
 /** Lo que ve el cliente si el medio de pago no tiene credenciales. */
 export const PAYMENTS_UNAVAILABLE_MESSAGE =

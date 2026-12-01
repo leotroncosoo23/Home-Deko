@@ -3,13 +3,15 @@ import { cache } from "react";
 import { trackingFor, type Tracking } from "@/lib/carriers";
 import { getCurrentUser, requireAdmin } from "@/lib/auth";
 import { titleCase } from "@/lib/format";
+import { paymentCopy } from "@/lib/payments/config";
+import { parseProvider } from "@/lib/payments/routing";
 import { paymentPlanLabel } from "@/lib/pricing";
-
-/** "Mercado Pago" / "Getnet" (lo guardado en orders.payment_provider). */
-function providerLabel(provider: string): string {
-  return provider === "getnet" ? "Getnet" : "Mercado Pago";
-}
 import { createAdminClient } from "@/lib/supabase/admin";
+
+/** "Mercado Pago" / "Getnet" / "Naranja X" (lo guardado en orders.payment_provider). */
+function providerLabel(provider: string): string {
+  return paymentCopy(parseProvider(provider)).name;
+}
 import { createClient } from "@/lib/supabase/server";
 import { cleanSearch, PAGE_SIZE, searchNumber, type ListParams } from "./list-params";
 import type { DeliveryMethod, FulfillmentStatus, OrderEventKind, PaymentStatus } from "./status";
@@ -37,7 +39,7 @@ export type OrderRow = {
   total: number;
   /** "1 pago" o "6 cuotas". */
   paymentPlan: string;
-  /** Quién cobra: "Mercado Pago" o "Getnet". */
+  /** Quién cobra: "Mercado Pago", "Getnet" o "Naranja X". */
   provider: string;
   units: number;
   paymentStatus: PaymentStatus;
@@ -81,11 +83,11 @@ export async function getOrders(params: ListParams): Promise<OrdersPage> {
       tabOr = "and(stock_issue.eq.true,fulfillment_status.neq.cancelled),needs_review.eq.true";
       break;
     case "getnet": {
-      // Igual que el aviso del inicio (admin_home_attention): pago de Getnet
-      // iniciado hace más de 2 h y menos de 72 h, sin ningún aviso recibido.
+      // Igual que el aviso del inicio (admin_home_attention): pago de Getnet o
+      // Naranja X iniciado hace más de 2 h y menos de 72 h, sin ningún aviso recibido.
       const now = Date.now();
       query = query
-        .eq("payment_provider", "getnet")
+        .in("payment_provider", ["getnet", "nave"])
         .not("payment_intent_id", "is", null)
         .is("payment_notified_at", null)
         .eq("payment_status", "pending")

@@ -36,7 +36,7 @@ const DIALOGS: Record<
   resolved: {
     title: "¿Marcar como «Resuelta»?",
     description:
-      "Usalo cuando el producto volvió y ya le devolviste el dinero desde el portal del medio de pago (Getnet o Mercado Pago).",
+      "Usalo cuando el producto volvió y ya le devolviste el dinero desde el portal del medio de pago (Mercado Pago, Getnet o Naranja X).",
     confirm: "Sí, resuelta",
     noteLabel: "Nota (opcional)",
     placeholder: "Ej.: Producto recibido el 2/12, dinero devuelto desde Getnet.",

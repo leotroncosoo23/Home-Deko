@@ -3,8 +3,20 @@
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { formatPrice } from "@/lib/format";
+import type { PaymentProvider } from "@/lib/payments/routing";
 import { installmentValue, type InstallmentCount, type PaymentPlan } from "@/lib/pricing";
 import { ErrorText } from "../form-field";
+
+/**
+ * Debajo de cada forma de pago: quién la cobra. Con un solo medio, "Pagás en
+ * la página de Mercado Pago"; con varios, "Pagás con Mercado Pago o Naranja X"
+ * (el cliente elige abajo, en "¿Con qué pagás?").
+ */
+export function whoCharges(methods: { name: string; where: string }[]): string {
+  if (methods.length <= 1) return methods[0]?.where ?? "";
+  const names = methods.map((m) => m.name);
+  return `Pagás con ${names.slice(0, -1).join(", ")} o ${names.at(-1)}`;
+}
 
 /**
  * "Forma de pago" del resumen del checkout:
@@ -15,9 +27,9 @@ import { ErrorText } from "../form-field";
  *         (●) 6 cuotas de $ 11.986,67
  *
  * Solo se muestra con las cuotas disponibles (prendidas en Configuración y con
- * quien las cobre: Getnet o el respaldo de Mercado Pago). Sin Mercado Pago
- * no hay "1 pago" y queda solo la opción de cuotas. Debajo de cada opción,
- * quién cobra ("Pagás en la página de Mercado Pago"). Con un cupón aplicado,
+ * quien las cobre: Getnet, el respaldo de Mercado Pago o Naranja X). Sin
+ * quien cobre "1 pago", queda solo la opción de cuotas. Debajo de cada
+ * opción, quién cobra (whoCharges()). Con un cupón aplicado,
  * las cuotas quedan deshabilitadas: los cupones son solo para 1 pago. Los
  * montos son INFORMATIVOS: el total que vale lo calcula create_order con la
  * misma regla.
@@ -36,7 +48,7 @@ export function PaymentPlanPicker({
 }: {
   /** 3/6/9/12 hasta el máximo de Configuración (installmentChoices). */
   choices: InstallmentCount[];
-  /** Debajo de "1 pago" (quién cobra), o null si "1 pago" no está disponible (sin Mercado Pago). */
+  /** Debajo de "1 pago" (quién cobra), o null si "1 pago" no está disponible (nadie lo cobra). */
   singleNote: string | null;
   /** Debajo de "Cuotas sin interés" (quién cobra). */
   installmentsNote: string;
@@ -125,6 +137,89 @@ export function PaymentPlanPicker({
         {error && <ErrorText id={`${ids}-error`}>{error}</ErrorText>}
       </fieldset>
     </div>
+  );
+}
+
+/**
+ * "¿Con qué pagás?" — solo cuando la forma de pago elegida tiene más de un
+ * medio (por ejemplo, Mercado Pago o Naranja X en 1 pago):
+ *
+ *   (●) Mercado Pago
+ *       Tarjeta de crédito, débito o dinero en tu cuenta
+ *   ( ) Naranja X
+ *       Tarjeta de crédito o débito, en la página de Naranja X
+ *
+ * El primero es el de siempre (va marcado por defecto). El servidor vuelve a
+ * controlar que el elegido siga disponible para ese plan.
+ */
+export function PaymentMethodPicker({
+  methods,
+  selected,
+  onChange,
+  error,
+}: {
+  methods: { provider: PaymentProvider; name: string; methodNote: string }[];
+  selected: PaymentProvider;
+  onChange: (provider: PaymentProvider) => void;
+  error?: string;
+}) {
+  const ids = useId();
+  return (
+    <div className="border-t pt-4">
+      <fieldset
+        id="co-paymentProvider"
+        tabIndex={-1}
+        aria-describedby={error ? `${ids}-error` : undefined}
+        className="flex flex-col gap-2.5 outline-none"
+      >
+        <legend className="mb-2.5 font-semibold">¿Con qué pagás?</legend>
+        {methods.map((m) => (
+          <MethodOption
+            key={m.provider}
+            name={`${ids}-method`}
+            checked={selected === m.provider}
+            onSelect={() => onChange(m.provider)}
+            title={m.name}
+            note={m.methodNote}
+          />
+        ))}
+        {error && <ErrorText id={`${ids}-error`}>{error}</ErrorText>}
+      </fieldset>
+    </div>
+  );
+}
+
+function MethodOption({
+  name,
+  checked,
+  onSelect,
+  title,
+  note,
+}: {
+  name: string;
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  note: string;
+}) {
+  const id = useId();
+  return (
+    <label
+      htmlFor={id}
+      className={cn(
+        "flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors has-focus-visible:ring-3 has-focus-visible:ring-ring/20",
+        checked ? "border-brand bg-brand-soft/50" : "hover:bg-muted/50",
+      )}
+    >
+      <input id={id} type="radio" name={name} checked={checked} onChange={onSelect} className="sr-only" />
+      <span className="mt-0.5">
+        <Dot checked={checked} />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="font-semibold">{title}</span>
+        <span className="text-xs leading-snug text-muted-foreground">{note}</span>
+      </span>
+    </label>
   );
 }
 

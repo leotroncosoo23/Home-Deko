@@ -34,13 +34,13 @@ export async function getGuestOrder(id: string, token: unknown) {
     .order("product_name");
   if (itemsError) throw new Error("No se pudo leer el pedido.");
 
-  // La página segura de Getnet NO se manda entera al navegador: solo como
-  // link de "Probar con otra tarjeta", y solo si el pago se rechazó y el
-  // intent todavía no venció. A CONFIRMAR que Getnet deje reabrir el mismo
-  // intent después de un rechazo (si no, el plan B es crear un intent nuevo).
+  // La página segura de Getnet o Naranja X NO se manda entera al navegador:
+  // solo como link de "Probar con otra tarjeta", y solo si el pago se rechazó
+  // y el link todavía no venció. A CONFIRMAR que Getnet y Nave dejen reabrir
+  // el mismo pago después de un rechazo (si no, el plan B es crear uno nuevo).
   const { payment_redirect_url: redirectUrl, ...rest } = order;
   const canRetrySameIntent =
-    rest.payment_provider === "getnet" &&
+    (rest.payment_provider === "getnet" || rest.payment_provider === "nave") &&
     rest.payment_status === "rejected" &&
     !!redirectUrl &&
     !!rest.payment_expires_at &&

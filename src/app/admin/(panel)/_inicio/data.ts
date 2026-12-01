@@ -26,7 +26,7 @@ export type Attention = {
   outOfStock: number;
   /** Solicitudes nuevas del Botón de arrepentimiento. */
   pendingWithdrawals: number;
-  /** Pagos de Getnet iniciados hace más de 2 h (y menos de 72 h) sin ningún aviso. */
+  /** Pagos de Getnet o Naranja X iniciados hace más de 2 h (y menos de 72 h) sin ningún aviso. */
   getnetPending: number;
   /** Datos del comercio que faltan en Configuración, en el orden en que se nombran. */
   missingSettings: string[];

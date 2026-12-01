@@ -22,7 +22,7 @@ import { cancelOrder } from "../../actions";
 /**
  * "Cancelar pedido": botón con borde + confirmación. El stock vuelve solo
  * (la base lo devuelve una sola vez); el DINERO no: se devuelve desde el
- * portal del medio de pago (Getnet o Mercado Pago), y el diálogo lo aclara.
+ * portal del medio de pago (Mercado Pago, Getnet o Naranja X), y el diálogo lo aclara.
  */
 export function CancelOrderButton({
   orderId,

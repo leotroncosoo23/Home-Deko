@@ -18,7 +18,8 @@ export const TABS = {
   todos: "Todos",
   // Sin pestaña propia: se llega desde los avisos de arriba
   atencion: "Requieren atención",
-  getnet: "Revisar pago en Getnet",
+  // (La clave sigue siendo "getnet" para no romper links; incluye Naranja X.)
+  getnet: "Revisar pago (Getnet o Naranja X)",
 } as const;
 export type Tab = keyof typeof TABS;
 
