@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   activeProviders,
   availablePlans,
-  installmentsFallback,
   mpMaxInstallments,
   parseProvider,
   providerFor,
@@ -15,7 +14,7 @@ const ALL: PaymentAvailability = {
   mercadopago: true,
   getnet: true,
   nave: true,
-  mpFallbackForInstallments: false,
+  mpForInstallments: false,
   naveSingle: false,
   naveInstallments: false,
   installmentsEnabled: true,
@@ -41,30 +40,36 @@ describe("ruteo por forma de pago", () => {
   });
 });
 
-describe("respaldo de cuotas por Mercado Pago", () => {
+describe("«Cobrar las cuotas con Mercado Pago»", () => {
   const noGetnet = { ...ALL, getnet: false };
 
-  it("sin Getnet y con el respaldo apagado: las cuotas no aparecen", () => {
+  it("apagado y sin Getnet: las cuotas no aparecen", () => {
     expect(providerFor("installments", noGetnet)).toBeNull();
     expect(availablePlans(noGetnet)).toEqual(["single"]);
   });
 
-  it("sin Getnet y con el respaldo prendido: las cuotas van por Mercado Pago", () => {
-    const on = { ...noGetnet, mpFallbackForInstallments: true };
+  it("prendido: las cuotas van por Mercado Pago", () => {
+    const on = { ...noGetnet, mpForInstallments: true };
     expect(providerFor("installments", on)).toBe("mercadopago");
     expect(availablePlans(on)).toEqual(["single", "installments"]);
   });
 
-  it("Getnet configurado pero no responde: respaldo solo con el interruptor y MP configurado", () => {
-    expect(installmentsFallback(ALL)).toBeNull();
-    expect(installmentsFallback({ ...ALL, mpFallbackForInstallments: true })).toBe("mercadopago");
-    expect(installmentsFallback({ ...ALL, mpFallbackForInstallments: true, mercadopago: false })).toBeNull();
+  it("prendido CON Getnet configurado (ej. variables de sandbox): igual van por Mercado Pago", () => {
+    expect(providersFor("installments", { ...ALL, mpForInstallments: true })).toEqual(["mercadopago"]);
   });
 
-  it("el respaldo no sirve sin Mercado Pago", () => {
-    const none = { ...noGetnet, mercadopago: false, mpFallbackForInstallments: true };
+  it("prendido sin Mercado Pago: quedan en Getnet si está; si no, no aparecen", () => {
+    expect(providerFor("installments", { ...ALL, mpForInstallments: true, mercadopago: false })).toBe("getnet");
+    const none = { ...noGetnet, mercadopago: false, mpForInstallments: true };
     expect(providerFor("installments", none)).toBeNull();
     expect(availablePlans(none)).toEqual([]);
+  });
+
+  it("prendido con Naranja X para cuotas: Mercado Pago (por defecto) o Naranja X", () => {
+    expect(providersFor("installments", { ...ALL, mpForInstallments: true, naveInstallments: true })).toEqual([
+      "mercadopago",
+      "nave",
+    ]);
   });
 });
 
@@ -110,7 +115,7 @@ describe("Naranja X (el cliente elige)", () => {
     expect(providersFor("installments", a)).toEqual([]);
   });
 
-  it("sin Getnet ni respaldo, con Naranja X para cuotas: las cuotas aparecen solo con Naranja X", () => {
+  it("sin Getnet ni Mercado Pago para cuotas, con Naranja X para cuotas: las cuotas aparecen solo con Naranja X", () => {
     const a = { ...ALL, getnet: false, naveInstallments: true };
     expect(providersFor("installments", a)).toEqual(["nave"]);
     expect(availablePlans(a)).toEqual(["single", "installments"]);
@@ -153,7 +158,7 @@ describe("máximo de cuotas en Mercado Pago", () => {
     expect(mpMaxInstallments("single", 6)).toBe(1);
   });
 
-  it("cuotas (respaldo) → las que eligió el cliente", () => {
+  it("cuotas → las que eligió el cliente", () => {
     expect(mpMaxInstallments("installments", 6)).toBe(6);
     expect(mpMaxInstallments("installments", 12)).toBe(12);
   });

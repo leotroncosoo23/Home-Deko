@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 /**
  * /finalizar-compra — checkout. Cada forma de pago tiene sus proveedores
  * (src/lib/payments/routing.ts): 1 pago → Mercado Pago; cuotas → Getnet (o
- * Mercado Pago de respaldo); y Naranja X como otra opción si está prendida
+ * Mercado Pago con su interruptor); y Naranja X como otra opción si está prendida
  * para ese plan (el cliente elige en "¿Con qué pagás?"). Lo que no se puede
  * cobrar no se ofrece.
  *

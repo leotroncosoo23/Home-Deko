@@ -73,8 +73,9 @@ export async function setNaveEnabled(plan: unknown, enabled: unknown): Promise<C
 }
 
 /**
- * "Usar Mercado Pago para cuotas si Getnet no está disponible". Lo guarda la
- * base con set_installments_mp_fallback(), que vuelve a exigir is_developer().
+ * "Cobrar las cuotas con Mercado Pago". Lo guarda la base con
+ * set_installments_mp_fallback() (la columna conserva su nombre de cuando era
+ * solo un respaldo), que vuelve a exigir is_developer().
  */
 export async function setInstallmentsMpFallback(enabled: unknown): Promise<ConnectionResult> {
   await requireAdmin();
@@ -91,5 +92,8 @@ export async function setInstallmentsMpFallback(enabled: unknown): Promise<Conne
   updateTag(STORE_SETTINGS_TAG);
   updateTag(STORE_PRODUCTS_TAG);
   refresh();
-  return { ok: true, message: enabled ? "Respaldo prendido." : "Respaldo apagado." };
+  return {
+    ok: true,
+    message: enabled ? "Listo: las cuotas se cobran con Mercado Pago." : "Listo: las cuotas se cobran con Getnet.",
+  };
 }

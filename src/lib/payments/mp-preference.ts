@@ -76,7 +76,7 @@ export function preferenceItemsTotal(items: PreferenceItem[]): number {
  *     el riesgo de vender dos veces la última unidad;
  *   - installments = máximo de cuotas que Mercado Pago deja elegir: 1 en
  *     "1 pago" (nadie paga en cuotas al precio de contado); en cuotas, las
- *     elegidas (respaldo de Getnet), y ya marcadas por defecto.
+ *     elegidas, y ya marcadas por defecto.
  */
 export function preferencePaymentMethods(plan: PaymentPlan, installments: number | null) {
   const max = mpMaxInstallments(plan, installments);

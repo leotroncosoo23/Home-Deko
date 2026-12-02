@@ -63,7 +63,7 @@ export type StoreSettings = {
   /** Mostrar "hasta N cuotas sin interés" (apagado por defecto). */
   installmentsEnabled: boolean;
   installmentsMax: InstallmentCount;
-  /** Cuotas por Mercado Pago si Getnet no está (solo lo cambia el desarrollador). */
+  /** "Cobrar las cuotas con Mercado Pago" (solo lo cambia el desarrollador). */
   installmentsMpFallback: boolean;
   /** Naranja X para 1 pago / para cuotas (solo lo cambia el desarrollador). */
   naveSingleEnabled: boolean;
@@ -171,7 +171,7 @@ export function pricingFrom(s: StoreSettings): PricingSettings {
   return {
     listSurchargePercent: s.listSurchargePercent,
     // Las cuotas se anuncian solo si alguien las puede cobrar (Getnet,
-    // Mercado Pago con el respaldo prendido o Naranja X): ver src/lib/payments/routing.ts.
+    // Mercado Pago con su interruptor o Naranja X): ver src/lib/payments/routing.ts.
     installmentsEnabled: s.installmentsEnabled && providerFor("installments", paymentAvailability(s)) !== null,
     installmentsMax: s.installmentsMax,
   };

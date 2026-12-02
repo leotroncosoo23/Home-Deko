@@ -74,7 +74,7 @@ describe("config", () => {
       getnet: true,
       // Sin variables NAVE_* en este test: Naranja X no cuenta, aunque su interruptor esté prendido.
       nave: false,
-      mpFallbackForInstallments: false,
+      mpForInstallments: false,
       naveSingle: true,
       naveInstallments: false,
       installmentsEnabled: true,
