@@ -222,6 +222,34 @@ export async function getPayment(paymentId: string): Promise<MpPayment | null> {
   return parsed.data;
 }
 
+const searchSchema = z.object({ results: z.array(z.unknown()) }).loose();
+
+/**
+ * Los pagos de un pedido (external_reference = id del pedido), del más nuevo
+ * al más viejo. Sirve cuando el aviso (webhook) no llegó: la página del
+ * pedido y "Verificar pago" le preguntan directo a Mercado Pago.
+ */
+export async function searchPaymentsByReference(orderId: string): Promise<MpPayment[]> {
+  const query = new URLSearchParams({
+    external_reference: orderId,
+    sort: "date_created",
+    criteria: "desc",
+    limit: "10",
+  });
+  const res = await mpFetch(`/v1/payments/search?${query.toString()}`);
+  if (!res.ok) {
+    await logMpError("búsqueda de pagos rechazada", res);
+    throw failed(res, "No se pudieron buscar los pagos");
+  }
+  const parsed = searchSchema.safeParse(await res.json());
+  if (!parsed.success) throw new MercadoPagoError("Respuesta inesperada de Mercado Pago.", res.status, false);
+  // Lo que no tenga la forma de un pago se descarta (no rompe la búsqueda).
+  return parsed.data.results.flatMap((r) => {
+    const p = paymentSchema.safeParse(r);
+    return p.success ? [p.data] : [];
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Firma del webhook
 // ---------------------------------------------------------------------------

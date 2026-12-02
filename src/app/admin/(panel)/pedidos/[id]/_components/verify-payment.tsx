@@ -13,21 +13,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { verifyNavePayment } from "../../actions";
+import { verifyProviderPayment } from "../../actions";
 import { CopyButton } from "./copy-button";
 
 /**
- * "Verificar pago" (Naranja X): a diferencia de Getnet, Nave tiene consulta
- * de estado, así que el botón pregunta a Nave y aplica lo que responda (lo
- * mismo que haría el webhook si el aviso no llegó). Nunca aprueba sin que
- * Nave confirme el pago por el total del pedido.
+ * "Verificar pago en Mercado Pago / Naranja X": a diferencia de Getnet, los
+ * dos tienen consulta de estado, así que el botón le pregunta al proveedor y
+ * aplica lo que responda (lo mismo que haría el webhook si el aviso no
+ * llegó). Nunca aprueba sin que el proveedor confirme el pago por el total.
  */
-export function VerifyNavePaymentButton({ orderId }: { orderId: string }) {
+export function VerifyProviderPaymentButton({ orderId, providerName }: { orderId: string; providerName: string }) {
   const [pending, startTransition] = useTransition();
   function verify() {
     startTransition(async () => {
       try {
-        const result = await verifyNavePayment(orderId);
+        const result = await verifyProviderPayment(orderId);
         if (result.ok) toast.success(result.message);
         else toast.error(result.error);
       } catch {
@@ -38,7 +38,7 @@ export function VerifyNavePaymentButton({ orderId }: { orderId: string }) {
   return (
     <Button type="button" variant="outline" size="sm" className="w-fit" onClick={verify} disabled={pending}>
       {pending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <SearchCheck className="size-4" aria-hidden />}
-      Verificar pago en Naranja X
+      Verificar pago en {providerName}
     </Button>
   );
 }
