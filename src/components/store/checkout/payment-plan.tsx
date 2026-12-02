@@ -27,7 +27,7 @@ export function whoCharges(methods: { name: string; where: string }[]): string {
  *         (●) 6 cuotas de $ 11.986,67
  *
  * Solo se muestra con las cuotas disponibles (prendidas en Configuración y con
- * quien las cobre: Getnet, el respaldo de Mercado Pago o Naranja X). Sin
+ * quien las cobre: Getnet, Mercado Pago o Naranja X). Sin
  * quien cobre "1 pago", queda solo la opción de cuotas. Debajo de cada
  * opción, quién cobra (whoCharges()). Con un cupón aplicado,
  * las cuotas quedan deshabilitadas: los cupones son solo para 1 pago. Los

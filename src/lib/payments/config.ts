@@ -7,8 +7,8 @@ import { activeProviders, type PaymentAvailability, type PaymentProvider } from 
  *
  * Los tres proveedores pueden estar activos a la vez. Cuál cobra cada forma
  * de pago lo decide src/lib/payments/routing.ts:
- *   1 pago → Mercado Pago (1 cuota) · cuotas → Getnet · respaldo de cuotas → MP
- *   (este último solo con el interruptor del desarrollador) · Naranja X →
+ *   1 pago → Mercado Pago (1 cuota) · cuotas → Getnet, o Mercado Pago con el
+ *   interruptor "Cobrar las cuotas con Mercado Pago" del desarrollador · Naranja X →
  *   otra opción que elige el cliente (con sus interruptores, por plan).
  *
  * Getnet Web Checkout (Argentina). Fuente: docs.globalgetnet.com/es/products/
@@ -43,7 +43,7 @@ export function naveConfigured(): boolean {
 
 /**
  * Lo que el ruteo necesita saber: credenciales cargadas (del servidor) y los
- * datos de Configuración (cuotas prendidas, respaldo y Naranja X por plan).
+ * datos de Configuración (cuotas prendidas, cuotas por Mercado Pago y Naranja X por plan).
  */
 export function paymentAvailability(s: {
   installmentsEnabled: boolean;
@@ -59,7 +59,7 @@ export function paymentAvailability(s: {
     mercadopago: mercadoPagoConfigured(),
     getnet: getnetConfigured(),
     nave: naveConfigured(),
-    mpFallbackForInstallments: s.installmentsMpFallback,
+    mpForInstallments: s.installmentsMpFallback,
     naveSingle: preview ? preview.includes("single") : s.naveSingleEnabled,
     naveInstallments: preview ? preview.includes("installments") : s.naveInstallmentsEnabled,
     installmentsEnabled: pricing ? pricing.installmentsEnabled : s.installmentsEnabled,

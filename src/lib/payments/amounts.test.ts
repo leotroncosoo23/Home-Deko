@@ -81,7 +81,7 @@ describe("1 pago con descuento general (Mercado Pago)", () => {
   });
 });
 
-describe("cuotas (Getnet, o Mercado Pago de respaldo)", () => {
+describe("cuotas (Getnet o Mercado Pago)", () => {
   const totals = cartTotals(lines, S, SHIPPING);
   const total = planTotal(totals, "installments");
 
@@ -93,7 +93,7 @@ describe("cuotas (Getnet, o Mercado Pago de respaldo)", () => {
     expect(getnetAmount(total)).toBe(9192000);
   });
 
-  it("el respaldo de Mercado Pago suma lo mismo y deja elegir hasta las cuotas elegidas", () => {
+  it("Mercado Pago en cuotas suma lo mismo y deja elegir hasta las cuotas elegidas", () => {
     const items = preferenceItems(
       { orderNumber: 1002, total, shippingCost: SHIPPING, discountTotal: 0, couponCode: null },
       savedItems("installments"),

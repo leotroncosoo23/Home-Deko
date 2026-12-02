@@ -42,8 +42,8 @@ export type PaymentsStatus = {
 /**
  * "Pagos" — solo para el desarrollador. Estado de cada proveedor (credenciales
  * sí/no, nunca los valores), "Probar conexión" (no cobra nada), la regla de
- * qué proveedor cobra cada forma de pago y los interruptores: respaldo de
- * cuotas por Mercado Pago y Naranja X para 1 pago / para cuotas.
+ * qué proveedor cobra cada forma de pago y los interruptores: cuotas por
+ * Mercado Pago y Naranja X para 1 pago / para cuotas.
  */
 export function PaymentsCard({ status }: { status: PaymentsStatus }) {
   const naveConfigured = status.providers.find((p) => p.provider === "nave")?.configured ?? false;
@@ -64,11 +64,7 @@ export function PaymentsCard({ status }: { status: PaymentsStatus }) {
           </li>
           <li>
             <span className="font-medium text-foreground">Cuotas</span> (precio de lista) → Getnet, con las cuotas
-            elegidas.
-          </li>
-          <li>
-            <span className="font-medium text-foreground">Respaldo</span> → si Getnet no está o no responde, las cuotas
-            van por Mercado Pago (solo con su interruptor).
+            elegidas; o Mercado Pago, si está prendido «Cobrar las cuotas con Mercado Pago».
           </li>
           <li>
             <span className="font-medium text-foreground">Naranja X</span> → otra opción que elige el cliente («¿Con qué
@@ -95,8 +91,8 @@ export function PaymentsCard({ status }: { status: PaymentsStatus }) {
       <div className="flex flex-col gap-4 border-t pt-4">
         <ToggleRow
           id="payments-mp-fallback"
-          label="Usar Mercado Pago para cuotas si Getnet no está disponible"
-          help="Prendelo solo si la cuenta de Mercado Pago de los dueños tiene cuotas sin interés: si no, Mercado Pago le cobra intereses al cliente. Apagado y sin Getnet (ni Naranja X), la opción de cuotas no aparece en la tienda."
+          label="Cobrar las cuotas con Mercado Pago"
+          help="Prendido, las cuotas van siempre por Mercado Pago (con la cantidad elegida), aunque Getnet esté configurado. Apagado, van por Getnet; sin Getnet (ni Naranja X), la opción de cuotas no aparece. Prendelo solo si la cuenta de Mercado Pago de los dueños tiene cuotas sin interés: si no, Mercado Pago le cobra intereses al cliente."
           initial={status.installmentsMpFallback}
           save={(enabled) => setInstallmentsMpFallback(enabled)}
         />

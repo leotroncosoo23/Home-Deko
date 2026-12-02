@@ -26,7 +26,7 @@ y que funcione muy bien en celular y en PC.
 - **Supabase**: Postgres, Auth, Storage (imágenes) y RLS. Proyecto en **São Paulo (sa-east-1)**.
 - **Vercel**: funciones en **gru1 (São Paulo)** vía `vercel.json`. Push a `main` = producción; otras ramas = preview.
 - **Pagos**: los dos activos a la vez, según la forma de pago: **1 pago → Mercado Pago** Checkout Pro (máximo 1 cuota)
-  y **cuotas → Getnet Web Checkout** (respaldo opcional por MP). Ver "Pagos según el plan" más abajo.
+  y **cuotas → Getnet Web Checkout** (o por MP con el interruptor "Cobrar las cuotas con Mercado Pago"). Ver "Pagos según el plan" más abajo.
 
 ## Estructura general
 - Un solo proyecto Next.js:
@@ -43,7 +43,7 @@ y que funcione muy bien en celular y en PC.
   **Producción: `https://www.homedekotrevelin.com` (con www)**: la versión sin www redirige y Mercado Pago puede no
   seguir el redirect (webhook y regreso del pago).
 - `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` → solo servidor (`src/lib/mercadopago.ts`). Hoy, de PRUEBA.
-  Sin las dos, Mercado Pago cuenta como "no configurado": no se ofrece "1 pago" (ni el respaldo de cuotas).
+  Sin las dos, Mercado Pago cuenta como "no configurado": no se ofrece "1 pago" (ni las cuotas por MP).
 - `ORDER_LINK_SECRET` → solo servidor (`src/lib/order-token.ts`). Clave para derivar el link secreto de cada pedido
   (`/pedido/{id}?t=…`). **Obligatoria para el checkout** (sin ella, "No pudimos iniciar el pago" y la consola dice cuál
   falta). Generarla una vez (`openssl rand -base64 32`) y **no cambiarla nunca**: invalidaría los links de todos los pedidos.
@@ -55,7 +55,7 @@ y que funcione muy bien en celular y en PC.
 - `PAYMENT_PROVIDER` → **ya no se usa** (desde `pagos-y-descuento-general`): se puede borrar de Vercel.
 - `GETNET_CLIENT_ID`, `GETNET_CLIENT_SECRET`, `GETNET_ENV` (`sandbox` | `production`), `GETNET_WEBHOOK_USER`,
   `GETNET_WEBHOOK_PASSWORD` → solo servidor (`src/lib/payments/`). Si falta alguna, Getnet cuenta como "no
-  configurado": las cuotas no se ofrecen (salvo el respaldo por MP). Sin ningún proveedor, el checkout muestra "Los
+  configurado": las cuotas no se ofrecen (salvo por MP con su interruptor). Sin ningún proveedor, el checkout muestra "Los
   pagos online no están disponibles…" con WhatsApp y no crea pedidos.
 - `NAVE_ENV` (`sandbox` | `production`), `NAVE_CLIENT_ID`, `NAVE_CLIENT_SECRET`, `NAVE_POS_ID` → solo servidor
   (`src/lib/payments/`). Naranja X: si falta alguna, no se ofrece (aunque sus interruptores estén prendidos). Se piden
@@ -73,11 +73,13 @@ y que funcione muy bien en celular y en PC.
     en la preferencia: nadie paga en cuotas al precio de contado.
   - **Cuotas** (precio de lista) → **Getnet**, con la cantidad elegida (`installmentsForIntent()`, que todavía no
     manda nada: formato A CONFIRMAR; el monto igual es el de lista).
-  - **Respaldo**: si Getnet no está configurado o no responde al crear el intent, las cuotas van por **Mercado Pago**
-    con `installments` = las elegidas, **solo** con `store_settings.installments_mp_fallback` prendido (apagado por
-    defecto; lo cambia solo el desarrollador en Configuración → Pagos con `set_installments_mp_fallback()`, definer
-    con `is_developer()`, sin grant de update). Activarlo solo si la cuenta de MP de los dueños tiene cuotas sin
-    interés (si no, MP le cobra intereses al cliente).
+  - **"Cobrar las cuotas con Mercado Pago"** (`store_settings.installments_mp_fallback`; el nombre de la columna es de
+    cuando era solo un respaldo; en el código `mpForInstallments`): prendido, las cuotas van SIEMPRE por **Mercado
+    Pago** con `installments` = las elegidas, aunque Getnet esté configurado (rama `cuotas-por-mercadopago`: como
+    respaldo no alcanzaba, porque con variables de sandbox de Getnet las cuotas terminaban en Getnet). Apagado → Getnet.
+    Ya no hay "si Getnet falla, pasa a MP". Lo cambia solo el desarrollador en Configuración → Pagos con
+    `set_installments_mp_fallback()` (definer con `is_developer()`, sin grant de update). Activarlo solo si la cuenta
+    de MP de los dueños tiene cuotas sin interés (si no, MP le cobra intereses al cliente).
   - **Naranja X** (rama `pagos-naranja-x`): OTRA opción que elige el CLIENTE ("¿Con qué pagás?", debajo de la forma
     de pago), en 1 pago y/o en cuotas según `store_settings.nave_single_enabled` / `nave_installments_enabled`
     (apagados; solo el desarrollador, con `set_nave_enabled(p_plan, p_enabled)`). Va siempre DESPUÉS del medio
@@ -87,9 +89,8 @@ y que funcione muy bien en celular y en PC.
     tienda: `pricingFrom()` apaga `installmentsEnabled`). Sin ninguna opción: mensaje de WhatsApp.
 - `orders.payment_provider` (`mercadopago | getnet | nave`) + `payment_plan` + `installments`.
   `startCheckout` elige el proveedor ANTES de validar (plan + `paymentProvider` elegido, que solo se manda si había
-  para elegir; si ya no está para ese plan → `providerChanged`, Getnet pide DNI y facturación) y lo manda a `create_order`. Si
-  Getnet falla y hay respaldo, el MISMO pedido pasa a MP (`switchProvider`: update de `payment_provider` y
-  `payment_method`, solo si sigue `pending`) antes de crear la preferencia.
+  para elegir; si ya no está para ese plan → `providerChanged`, Getnet pide DNI y facturación) y lo manda a
+  `create_order`. Si el proveedor falla al crear el pago, el cliente ve el error y vuelve a intentar.
 - **Webhooks**: los tres activos. Cada uno pasa su `p_provider` a `apply_order_payment`: un pago aprobado para un
   pedido de otro proveedor queda "Para revisar" (sin aprobar ni descontar stock).
 - **Sin depender solo del aviso** (rama `confirmar-pago-al-volver`, después de la primera venta real: el aviso de MP
@@ -105,7 +106,7 @@ y que funcione muy bien en celular y en PC.
   ítem por `orders.total` con cupón) y `payment_methods`. Test de montos: `src/lib/payments/amounts.test.ts`.
 - Panel → Configuración → **Pagos** (solo desarrollador, `payments-card.tsx`): estado de cada proveedor (configurado
   sí/no, variables que faltan, ambiente, URL del webhook), "Probar conexión" (MP: `/users/me`, dice si son de PRUEBA;
-  Getnet y Naranja X: piden un token; ninguno cobra), la regla y los interruptores (respaldo de MP, Naranja X para 1
+  Getnet y Naranja X: piden un token; ninguno cobra), la regla y los interruptores (cuotas por MP, Naranja X para 1
   pago, Naranja X para cuotas). Pedidos: "1 pago · Mercado Pago" / "6 cuotas · Getnet" / "1 pago · Naranja X" en la
   lista; Medio y Forma de pago en el detalle.
 - Checkout: debajo de cada forma de pago, "Pagás en la página de Mercado Pago" / "…de Getnet" (con varios medios:
@@ -124,7 +125,7 @@ y que funcione muy bien en celular y en PC.
   sandbox). Se piden a integraciones@navenegocios.com con la cuenta de Nave del negocio. Sin webhook que cargar.
 - [ ] Borrar `PAYMENT_PROVIDER` (ya no se usa).
 - [ ] Después de cargar o cambiar variables: **Redeploy**. Verificar en Configuración → Pagos ("Probar conexión").
-- [ ] Respaldo de cuotas por MP: **activarlo solo si la cuenta de MP de los dueños tiene cuotas sin interés**.
+- [ ] "Cobrar las cuotas con Mercado Pago": **activarlo solo si la cuenta de MP de los dueños tiene cuotas sin interés**.
 - [ ] Cuotas en Getnet: confirmar el formato de `installmentsForIntent()` antes de prender "Cuotas sin interés".
 - [ ] "Naranja X para cuotas": prenderlo solo si la cuenta de Nave tiene cuotas sin interés. "Naranja X para 1 pago":
   Nave no deja limitar las cuotas (A CONFIRMAR); si la cuenta ofrece cuotas, el cliente podría pagar en cuotas al
@@ -531,7 +532,7 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     Configuración.**
   - Cuotas: `installments_enabled` + `installments_max` (3/6/9/12). En productos y carrito se muestran
     ("Hasta N cuotas sin interés de $ lista/N": N es el máximo global) **solo si alguien las puede cobrar** (Getnet o
-    el respaldo por MP; ver "Pagos según el plan"). En el checkout el cliente elige 1 pago o cuotas.
+    MP con su interruptor; ver "Pagos según el plan"). En el checkout el cliente elige 1 pago o cuotas.
   - **Bloque de precio único**: `<PriceBlock variant="card" | "product" | "cart" | "total">` en
     `src/components/store/price-block.tsx` (con `getPrices()`), en tarjeta, página de producto, carrito y checkout.
     Línea 1: contado grande, SIEMPRE en el rojo de la marca (`--brand` #c92728: 5,5:1 contra el blanco, pasa AA);

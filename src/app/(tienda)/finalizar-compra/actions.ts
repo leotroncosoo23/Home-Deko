@@ -29,15 +29,7 @@ import {
 import { createPaymentIntent, getnetOrderReference } from "@/lib/payments/getnet";
 import { preferenceItems, preferencePaymentMethods } from "@/lib/payments/mp-preference";
 import { createPaymentRequest, naveNotificationUrl } from "@/lib/payments/nave";
-import {
-  availablePlans,
-  installmentsFallback,
-  PAYMENT_PROVIDERS,
-  providerFor,
-  providersFor,
-  type PaymentPlan,
-  type PaymentProvider,
-} from "@/lib/payments/routing";
+import { availablePlans, PAYMENT_PROVIDERS, providerFor, providersFor, type PaymentPlan } from "@/lib/payments/routing";
 import { notificationBaseUrl, siteUrl } from "@/lib/site-url";
 import { getStoreSettings } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,9 +54,9 @@ const planPeek = z
  * "Ir a pagar".
  *
  * 1. Elige el proveedor según la forma de pago (src/lib/payments/routing.ts):
- *    1 pago → Mercado Pago; cuotas → Getnet (o Mercado Pago de respaldo); o
- *    Naranja X si el cliente la eligió en "¿Con qué pagás?" y está
- *    disponible para ese plan.
+ *    1 pago → Mercado Pago; cuotas → Getnet (o Mercado Pago, con "Cobrar las
+ *    cuotas con Mercado Pago"); o Naranja X si el cliente la eligió en "¿Con
+ *    qué pagás?" y está disponible para ese plan.
  * 2. Valida los datos (zod). Si cobra Getnet, también DNI y facturación.
  * 3. create_order (en la base): precios de store_variants (con el mayor
  *    descuento vigente), envío de Configuración, forma de pago, verifica
@@ -72,13 +64,12 @@ const planPeek = z
  * 4. Crea el pago con lo GUARDADO en el pedido: payment intent de Getnet,
  *    preferencia de Mercado Pago (1 pago: máximo 1 cuota; cuotas: las
  *    elegidas) o payment request de Naranja X.
- *    Si Getnet no responde y el respaldo está prendido, el MISMO pedido pasa a
- *    Mercado Pago (se cambia payment_provider antes de crear la preferencia).
  * 5. Devuelve el link de pago; el navegador redirige.
  *
- * El pago NO se confirma acá ni al volver: solo el webhook del proveedor
- * (src/app/api/{getnet,mercadopago,nave}/webhook) lo confirma y descuenta
- * stock, y cada uno solo los pedidos de su proveedor.
+ * El pago NO se confirma acá: lo confirma el webhook del proveedor
+ * (src/app/api/{getnet,mercadopago,nave}/webhook) o la consulta al proveedor
+ * desde la página del pedido (syncOrderPayment), y cada uno solo los pedidos
+ * de su proveedor.
  */
 export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const settings = await getStoreSettings();
@@ -224,39 +215,11 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const orderUrl = orderPath(orderId, token);
   const start = { supabase, orderId, orderNumber, orderUrl, returnUrl, data };
 
-  // Naranja X: sin respaldo (si falla, el cliente puede elegir otro medio y volver a intentar).
+  // Si el proveedor falla, el cliente ve el error y puede volver a intentar
+  // (o elegir otro medio, si hay).
   if (provider === "nave") return startNavePayment({ ...start, notifyBase });
-
-  if (provider === "getnet") {
-    const getnet = await startGetnetPayment({ ...start, billing: billing! });
-    if (getnet.ok || !("getnetFailed" in getnet)) return getnet;
-
-    // Getnet no respondió: con el respaldo prendido, las cuotas van por Mercado Pago.
-    const fallback = installmentsFallback(availability);
-    if (!fallback) return { ok: false, error: GENERIC_ERROR };
-    if (!(await switchProvider(supabase, orderId, fallback))) return { ok: false, error: GENERIC_ERROR };
-    console.warn(`[checkout] Getnet no respondió: pedido #${orderNumber} pasa a Mercado Pago (respaldo de cuotas)`);
-  }
+  if (provider === "getnet") return startGetnetPayment({ ...start, billing: billing! });
   return startMercadoPagoPayment({ ...start, notifyBase });
-}
-
-/**
- * Cambia el proveedor de un pedido que todavía no se pagó (respaldo de
- * cuotas). El webhook de cada proveedor solo confirma los pedidos que son
- * suyos, así que esto tiene que pasar ANTES de crear la preferencia.
- */
-async function switchProvider(supabase: AdminClient, orderId: string, provider: PaymentProvider): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("orders")
-    .update({ payment_provider: provider, payment_method: provider })
-    .eq("id", orderId)
-    .eq("payment_status", "pending")
-    .select("id");
-  if (error || !data?.length) {
-    console.error("[checkout] no se pudo pasar el pedido a", provider, orderId, error?.code);
-    return false;
-  }
-  return true;
 }
 
 type PaymentStart = {
@@ -282,9 +245,7 @@ async function startGetnetPayment({
   returnUrl,
   data,
   billing,
-}: PaymentStart & { billing: NonNullable<ReturnType<typeof billingFrom>> }): Promise<
-  CheckoutResult | { ok: false; error: string; getnetFailed: true }
-> {
+}: PaymentStart & { billing: NonNullable<ReturnType<typeof billingFrom>> }): Promise<CheckoutResult> {
   // El total que se cobra es el GUARDADO en el pedido (lo calculó la base):
   // en cuotas ya es el precio de lista. La CANTIDAD de cuotas va con
   // installmentsForIntent() (src/lib/payments/getnet.ts), que todavía no manda
@@ -334,9 +295,9 @@ async function startGetnetPayment({
     }
     return { ok: true, redirectUrl: intent.redirectUrl, orderUrl };
   } catch (e) {
-    // Getnet no respondió o rechazó el intent: startCheckout decide si va el respaldo.
+    // Getnet no respondió o rechazó el intent.
     console.error("[checkout] getnet", e instanceof Error ? e.message : "error");
-    return { ok: false, error: GENERIC_ERROR, getnetFailed: true };
+    return { ok: false, error: GENERIC_ERROR };
   }
 }
 
@@ -428,7 +389,7 @@ async function startNavePayment({
 }
 
 // ---------------------------------------------------------------------------
-// Mercado Pago (Checkout Pro): 1 pago (máximo 1 cuota) y respaldo de cuotas
+// Mercado Pago (Checkout Pro): 1 pago (máximo 1 cuota) y cuotas (con su interruptor)
 // ---------------------------------------------------------------------------
 
 async function startMercadoPagoPayment({

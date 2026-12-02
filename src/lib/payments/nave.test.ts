@@ -111,7 +111,7 @@ describe("config", () => {
       mercadopago: true,
       getnet: true,
       nave: true,
-      mpFallbackForInstallments: false,
+      mpForInstallments: false,
       naveSingle: false,
       naveInstallments: false,
       installmentsEnabled: true,

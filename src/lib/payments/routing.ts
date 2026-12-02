@@ -3,13 +3,14 @@
  *
  *   1 pago (precio contado)  → Mercado Pago, limitado a 1 cuota (así nadie
  *                               paga en cuotas al precio de contado).
- *   Cuotas (precio de lista) → Getnet, con la cantidad elegida.
- *   Respaldo de cuotas       → Mercado Pago (con el máximo = las cuotas
- *                               elegidas), SOLO si el desarrollador prendió
- *                               "Usar Mercado Pago para cuotas si Getnet no
- *                               está disponible" (Configuración → Pagos).
- *                               Se usa si Getnet no está configurado o si no
- *                               responde al crear el pago.
+ *   Cuotas (precio de lista) → Getnet, con la cantidad elegida; o Mercado
+ *                               Pago (con el máximo = las cuotas elegidas) si
+ *                               el desarrollador prendió "Cobrar las cuotas con
+ *                               Mercado Pago" (Configuración → Pagos). Prendido,
+ *                               van SIEMPRE por Mercado Pago, aunque haya
+ *                               variables de Getnet cargadas (antes era solo un
+ *                               respaldo y, con variables de sandbox de Getnet,
+ *                               las cuotas terminaban en Getnet).
  *   Naranja X (Nave)         → OTRA opción, que el cliente elige ("¿Con qué
  *                               pagás?"), en 1 pago y/o en cuotas según los
  *                               interruptores "Naranja X para 1 pago" y
@@ -37,8 +38,8 @@ export type PaymentAvailability = {
   getnet: boolean;
   /** Credenciales de Naranja X (Nave) cargadas. */
   nave: boolean;
-  /** Interruptor del desarrollador: cuotas por Mercado Pago si Getnet no está. */
-  mpFallbackForInstallments: boolean;
+  /** Interruptor del desarrollador: "Cobrar las cuotas con Mercado Pago" (store_settings.installments_mp_fallback). */
+  mpForInstallments: boolean;
   /** Interruptores del desarrollador: Naranja X para 1 pago / para cuotas. */
   naveSingle: boolean;
   naveInstallments: boolean;
@@ -54,8 +55,9 @@ export function parseProvider(value: string | null | undefined): PaymentProvider
 /** Medio PRINCIPAL del plan (sin Naranja X), o null. */
 function primaryFor(plan: PaymentPlan, a: PaymentAvailability): PaymentProvider | null {
   if (plan === "single") return a.mercadopago ? "mercadopago" : null;
-  if (a.getnet) return "getnet";
-  return installmentsFallback(a);
+  // Cuotas: Mercado Pago si el interruptor está prendido (y MP configurado); si no, Getnet.
+  if (a.mpForInstallments && a.mercadopago) return "mercadopago";
+  return a.getnet ? "getnet" : null;
 }
 
 /**
@@ -85,15 +87,6 @@ export function providerFor(
   const list = providersFor(plan, a);
   if (chosen) return list.includes(chosen) ? chosen : null;
   return list[0] ?? null;
-}
-
-/**
- * Si Getnet falla al crear el pago de unas cuotas: ¿se puede cobrar con
- * Mercado Pago? Solo con el interruptor prendido y Mercado Pago configurado.
- * (Naranja X no tiene respaldo: si falla, el cliente puede elegir otro medio.)
- */
-export function installmentsFallback(a: PaymentAvailability): PaymentProvider | null {
-  return a.mpFallbackForInstallments && a.mercadopago ? "mercadopago" : null;
 }
 
 /** Formas de pago que el checkout puede ofrecer (vacío = WhatsApp). */

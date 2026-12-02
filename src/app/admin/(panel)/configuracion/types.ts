@@ -25,7 +25,7 @@ export type AdminSettings = {
   listSurchargePercent: number;
   installmentsEnabled: boolean;
   installmentsMax: InstallmentCount;
-  /** Respaldo de cuotas por Mercado Pago (tarjeta "Pagos", solo desarrollador). */
+  /** "Cobrar las cuotas con Mercado Pago" (tarjeta "Pagos", solo desarrollador). */
   installmentsMpFallback: boolean;
   /** Naranja X para 1 pago / para cuotas (tarjeta "Pagos", solo desarrollador). */
   naveSingleEnabled: boolean;
