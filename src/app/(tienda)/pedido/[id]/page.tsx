@@ -29,8 +29,9 @@ export const metadata: Metadata = {
  * /pedido/[id]?t=... — a donde vuelve el cliente desde la página de pago
  * (Mercado Pago, Getnet o Naranja X).
  *
- * Muestra el estado REAL del pedido en la base (que solo cambia el
- * webhook), nunca lo que diga la URL de regreso.
+ * Muestra el estado REAL del pedido en la base, nunca lo que diga la URL de
+ * regreso. Mientras espera el pago, además le pregunta al proveedor
+ * (AutoRefresh → syncOrderPayment), por si el aviso (webhook) no llegó.
  * Sin el token correcto: 404 (cambiar el id no muestra pedidos ajenos).
  */
 export default function OrderPage({ params, searchParams }: PageProps<"/pedido/[id]">) {
@@ -176,6 +177,12 @@ function viewFor(order: GuestOrder): View {
   };
 }
 
+/** ?x=1&x=2 → "1"; nada → null. */
+function firstParam(value: string | string[] | undefined): string | null {
+  const v = Array.isArray(value) ? value[0] : value;
+  return v && v.length <= 40 ? v : null;
+}
+
 async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[id]">, "params" | "searchParams">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   // El estado depende de la hora actual ("vencido" usa Date.now() en viewFor) y
@@ -210,7 +217,16 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[i
         </p>
         <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight md:text-4xl">{view.title}</h1>
         <p className="text-[15px] leading-7 text-muted-foreground md:text-base">{view.text}</p>
-        {view.poll && <AutoRefresh />}
+        {view.poll && (
+          <AutoRefresh
+            sync={{
+              orderId: order.id,
+              token: String(query.t),
+              // Mercado Pago vuelve con ?payment_id= (o collection_id=): pista para consultarlo.
+              paymentId: firstParam(query.payment_id) ?? firstParam(query.collection_id),
+            }}
+          />
+        )}
       </div>
 
       {order.payment_status === "approved" && !order.stock_issue && order.fulfillment_status !== "cancelled" && (

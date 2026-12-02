@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/auth";
 import { CARRIERS } from "@/lib/carriers";
 import { sendOrderEmails } from "@/lib/email/order-emails";
 import { isEmailConfigured } from "@/lib/email/send";
+import { syncMercadoPagoPayment } from "@/lib/payments/mp-sync";
 import { syncNavePayment } from "@/lib/payments/nave-sync";
 import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { getStoreSettings, senderForLabel } from "@/lib/store-settings";
@@ -226,34 +227,49 @@ export async function resolveReview(orderId: string, mode: string, note: string)
 }
 
 // ---------------------------------------------------------------------------
-// "Verificar pago" (Naranja X): consulta el estado real en la API de Nave
+// "Verificar pago" (Mercado Pago y Naranja X): le pregunta al proveedor el
+// estado REAL del pago y lo aplica (lo mismo que haría el aviso si no llegó)
 // ---------------------------------------------------------------------------
 
 /** Lo que vuelve de apply_order_payment, en palabras de los dueños. */
-const NAVE_RESULT_MESSAGES: Record<string, string> = {
-  approved: "Naranja X confirmó el pago: el pedido quedó «Para preparar».",
-  review: "Naranja X informó un pago que no coincide con el pedido: quedó «Para revisar».",
-  updated: "Listo: el pedido quedó con el estado que informa Naranja X.",
-  already_processed: "El pago ya estaba registrado: no hay cambios.",
-  ignored: "Naranja X todavía no informa un pago para este pedido.",
-};
+function verifyMessage(result: string, name: string): string {
+  switch (result) {
+    case "approved":
+      return `${name} confirmó el pago: el pedido quedó «Para preparar».`;
+    case "review":
+      return `${name} informó un pago que no coincide con el pedido: quedó «Para revisar».`;
+    case "updated":
+      return `Listo: el pedido quedó con el estado que informa ${name}.`;
+    case "already_processed":
+      return "El pago ya estaba registrado: no hay cambios.";
+    default:
+      return `${name} todavía no tiene un pago para este pedido.`;
+  }
+}
 
-export async function verifyNavePayment(orderId: string): Promise<ActionResult> {
+export async function verifyProviderPayment(orderId: string): Promise<ActionResult> {
   await requireAdmin();
   const parsed = id.safeParse(orderId);
   if (!parsed.success) return { ok: false, error: "Datos inválidos." };
 
-  // La misma consulta que hace el webhook (src/lib/payments/nave-sync.ts):
-  // estado REAL en la API de Nave y apply_order_payment en la base.
-  const result = await syncNavePayment(parsed.data);
-  if (!result.ok) {
-    if (result.reason === "not_nave") return { ok: false, error: "Este pedido no se inició con Naranja X." };
-    if (result.reason === "not_found") return { ok: false, error: "El pedido no existe." };
-    return { ok: false, error: "No pudimos consultar a Naranja X. Probá de nuevo en unos minutos." };
+  const supabase = await createClient();
+  const { data: order } = await supabase.from("orders").select("payment_provider").eq("id", parsed.data).maybeSingle();
+  if (!order) return { ok: false, error: "El pedido no existe." };
+
+  if (order.payment_provider === "mercadopago") {
+    const result = await syncMercadoPagoPayment(parsed.data);
+    if (!result.ok) return { ok: false, error: "No pudimos consultar a Mercado Pago. Probá de nuevo en unos minutos." };
+    refresh();
+    return { ok: true, message: verifyMessage(result.result, "Mercado Pago") };
   }
-  refresh();
-  const status = result.rawStatus ? ` (estado en Naranja X: ${result.rawStatus})` : "";
-  return { ok: true, message: (NAVE_RESULT_MESSAGES[result.result] ?? "Listo.") + status };
+  if (order.payment_provider === "nave") {
+    const result = await syncNavePayment(parsed.data);
+    if (!result.ok) return { ok: false, error: "No pudimos consultar a Naranja X. Probá de nuevo en unos minutos." };
+    refresh();
+    const status = result.rawStatus ? ` (estado en Naranja X: ${result.rawStatus})` : "";
+    return { ok: true, message: verifyMessage(result.result, "Naranja X") + status };
+  }
+  return { ok: false, error: "Este medio de pago no tiene consulta automática: verificalo en su portal." };
 }
 
 // ---------------------------------------------------------------------------

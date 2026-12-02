@@ -1,14 +1,13 @@
-import { after, type NextRequest } from "next/server";
-import { revalidateTag } from "next/cache";
-import { sendOrderEmails } from "@/lib/email/order-emails";
+import type { NextRequest } from "next/server";
 import { getPayment, MercadoPagoError, verifyWebhookSignature } from "@/lib/mercadopago";
-import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { applyMercadoPagoPayment } from "@/lib/payments/mp-sync";
 
 /**
  * POST /api/mercadopago/webhook — avisos de pago de Mercado Pago.
  *
- * Es lo ÚNICO que confirma un pago:
+ * Confirma el pago apenas MP avisa. (Si el aviso no llega o se demora, la
+ * página del pedido y "Verificar pago" le preguntan directo a MP:
+ * syncMercadoPagoPayment en src/lib/payments/mp-sync.ts.)
  *   1. Verifica la firma (x-signature) con MERCADOPAGO_WEBHOOK_SECRET.
  *   2. NO cree lo que dice el aviso: consulta el pago a la API de MP.
  *   3. apply_order_payment (en la base) actualiza el pedido y, si se aprobó,
@@ -75,43 +74,9 @@ export async function POST(request: NextRequest) {
       console.info("[mp-webhook] pago inexistente", dataId);
       return new Response(null, { status: 200 });
     }
-    const orderId = payment.external_reference;
-    if (!orderId || !/^[0-9a-f-]{36}$/i.test(orderId)) {
-      console.warn("[mp-webhook] pago sin pedido", payment.id);
-      return new Response(null, { status: 200 });
-    }
-
-    // ---- Pedido (idempotente, en la base) --------------------------------
-    const supabase = createAdminClient();
-    const { data, error } = await supabase.rpc("apply_order_payment", {
-      p_order_id: orderId,
-      p_payment_id: payment.id,
-      p_status: payment.status,
-      p_status_detail: payment.status_detail ?? "",
-      p_amount: payment.transaction_amount,
-      p_currency: payment.currency_id,
-      // Solo confirma pedidos de Mercado Pago: un pago aprobado para un pedido
-      // de Getnet queda "Para revisar" (sin aprobar ni descontar stock).
-      p_provider: "mercadopago",
-    });
-    if (error) {
-      console.error("[mp-webhook] apply_order_payment", error);
-      return new Response(null, { status: 500 });
-    }
-
-    const result = data?.[0];
-    console.info("[mp-webhook]", { orderId, payment: payment.id, status: payment.status, result: result?.result });
-
-    // Bajó el stock: la tienda tiene que mostrarlo ya ("¡Últimas unidades!",
-    // sin stock). En un Route Handler no existe updateTag: esto es su
-    // equivalente (vence la caché en el acto).
-    if (result?.stock_changed) revalidateTag(STORE_PRODUCTS_TAG, { expire: 0 });
-
-    // Mails, DESPUÉS de responder (Mercado Pago no espera). apply_order_payment
-    // devuelve "approved" una sola vez por pedido: no hay mails repetidos.
-    if (result?.result === "approved") after(() => sendOrderEmails(orderId, "approved"));
-    if (result?.result === "review") after(() => sendOrderEmails(orderId, "review"));
-
+    // ---- Pedido (idempotente, en la base): stock, caché y mails ----------
+    // Misma función que la consulta directa (src/lib/payments/mp-sync.ts).
+    await applyMercadoPagoPayment(payment);
     return new Response(null, { status: 200 });
   } catch (e) {
     console.error("[mp-webhook] error", e);

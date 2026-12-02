@@ -43,7 +43,7 @@ import { CancelOrderButton } from "./_components/cancel-order";
 import { CopyButton } from "./_components/copy-button";
 import { NextStep, type NextStepOrder } from "./_components/next-step";
 import { PrintButtons } from "./_components/print-buttons";
-import { VerifyNavePaymentButton, VerifyPaymentButton } from "./_components/verify-payment";
+import { VerifyPaymentButton, VerifyProviderPaymentButton } from "./_components/verify-payment";
 import { WhatsAppButton } from "./_components/whatsapp-button";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -330,7 +330,12 @@ async function OrderDetailContent({ id }: { id: string }) {
             {getnet && order.payment_intent_id && !approved && (
               <VerifyPaymentButton intentId={order.payment_intent_id} paymentId={paymentId} />
             )}
-            {nave && order.payment_intent_id && !approved && <VerifyNavePaymentButton orderId={order.id} />}
+            {/* Mercado Pago y Naranja X: consulta de verdad al proveedor (si el aviso no llegó). */}
+            {((nave && order.payment_intent_id) || provider === "mercadopago") &&
+              !approved &&
+              order.fulfillment_status === "awaiting_payment" && (
+                <VerifyProviderPaymentButton orderId={order.id} providerName={copy.name} />
+              )}
           </SectionCard>
 
           {showCancel && (

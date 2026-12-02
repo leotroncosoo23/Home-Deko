@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AlertCircle, Loader2, Lock, ShoppingBag, Store, Truck, UserRound } from "lucide-react";
@@ -180,7 +180,7 @@ export function CheckoutForm({
   onCartChanged: () => void;
 }) {
   const [values, setValues] = useState<SavedCustomer>(() => initialValues(account));
-  const [lastOrder] = useState(() => loadLastOrder());
+  const [lastOrder, setLastOrder] = useState(() => loadLastOrder());
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [saveToAccount, setSaveToAccount] = useState(true);
   const [errors, setErrors] = useState<CheckoutFieldErrors>({});
@@ -201,6 +201,19 @@ export function CheckoutForm({
   const [unavailable, setUnavailable] = useState(!singleAvailable && choices.length === 0);
   const [pending, startTransition] = useTransition();
   const busy = pending || redirecting;
+
+  // Volver con "atrás" desde la página de pago: el navegador restaura esta
+  // página tal cual estaba (botón girando en "Te llevamos a…"). Se reinicia
+  // el botón y aparece "Ver el estado de mi último pedido".
+  useEffect(() => {
+    function onPageShow(e: PageTransitionEvent) {
+      if (!e.persisted) return;
+      setRedirecting(false);
+      setLastOrder(loadLastOrder());
+    }
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
   // Cupón: el descuento lo calcula SIEMPRE el servidor (checkCoupon). Acá
   // solo se guarda lo que respondió, para mostrarlo en el resumen.
   // Los cupones son solo para 1 pago, y no van durante el descuento general

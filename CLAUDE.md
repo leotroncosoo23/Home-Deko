@@ -92,6 +92,15 @@ y que funcione muy bien en celular y en PC.
   `payment_method`, solo si sigue `pending`) antes de crear la preferencia.
 - **Webhooks**: los tres activos. Cada uno pasa su `p_provider` a `apply_order_payment`: un pago aprobado para un
   pedido de otro proveedor queda "Para revisar" (sin aprobar ni descontar stock).
+- **Sin depender solo del aviso** (rama `confirmar-pago-al-volver`, después de la primera venta real: el aviso de MP
+  no llegó y el pedido quedó "Estamos confirmando tu pago"): mientras el pedido espera el pago (hasta 72 h), la
+  página `/pedido/[id]` (`AutoRefresh`, ya en la primera vuelta y cada 5 s ~1 min) llama a `syncOrderPayment`
+  (Server Action con id + token del link), que le PREGUNTA al proveedor con nuestras credenciales:
+  `syncMercadoPagoPayment` (`src/lib/payments/mp-sync.ts`: el `?payment_id=` de la URL de regreso es solo una pista,
+  se usa si su `external_reference` es el pedido; si no, `GET /v1/payments/search?external_reference=`, el aprobado
+  o el más nuevo) y `syncNavePayment`. Getnet no tiene consulta: espera el aviso. El webhook de MP y la consulta usan
+  la misma `applyMercadoPagoPayment` (idempotente en la base). Panel: "Verificar pago en Mercado Pago / Naranja X"
+  en el pedido (`verifyProviderPayment`). El checkout reinicia el botón al volver con "atrás" (`pageshow`).
 - Preferencia de MP armada con funciones puras (`src/lib/payments/mp-preference.ts`): ítems con lo guardado (o un solo
   ítem por `orders.total` con cupón) y `payment_methods`. Test de montos: `src/lib/payments/amounts.test.ts`.
 - Panel → Configuración → **Pagos** (solo desarrollador, `payments-card.tsx`): estado de cada proveedor (configurado
