@@ -481,7 +481,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
       "Cargá WhatsApp, Instagram y TikTok, el costo del envío, el plazo de despacho, la dirección y horarios del local y el plazo para cambios.",
       "En \"Precios\", poné el % de recargo para el precio de lista (cuotas) y, si querés, prendé las cuotas sin interés.",
       "Tocá \"Guardar cambios\": se ven al instante en la tienda, el pie, las páginas de ayuda y las legales.",
-      "El día del lanzamiento, prendé \"Tienda lanzada\" y confirmá (antes tienen que estar los datos del comercio y el WhatsApp).",
+      "Antes del lanzamiento, dejá completos los datos del comercio y el WhatsApp: el lanzamiento (la fecha y la hora en que se abre la tienda) lo maneja Leo.",
     ],
     pasos: [
       {
@@ -525,14 +525,14 @@ export const GUIAS: Record<GuiaId, Guia> = {
           "En \"Cambios por gusto: plazo en días\" ponés cuántos días tiene un cliente para cambiar un producto sin falla (por defecto 30). Si ponés 0, los Términos dicen que no se aceptan cambios por gusto. El derecho de arrepentimiento (10 días) y la garantía por productos fallados aparecen siempre, porque son obligatorios por ley.",
       },
       {
-        titulo: "Tienda lanzada (modo construcción)",
+        titulo: "Lanzamiento (modo construcción)",
         texto:
-          "Mientras \"Tienda lanzada\" está apagado, los visitantes ven la página \"Muy pronto\" y los buscadores no muestran la tienda. Ustedes, con la sesión iniciada, ven la tienda tal como va quedando, con una barra arriba que dice \"Vista previa\". El día del lanzamiento prendé el interruptor y confirmá: desde ese momento todos ven la tienda y pueden comprar. Si hace falta, se puede volver a apagar.",
+          "Mientras la tienda no está abierta, los visitantes ven la página \"Muy pronto\" y los buscadores no muestran la tienda. Ustedes, con la sesión iniciada, ven la tienda tal como va quedando, con una barra arriba que dice \"Vista previa\". La fecha y la hora de apertura las programa Leo: cuando hay una fecha, \"Muy pronto\" la muestra con una cuenta regresiva, y a esa hora la tienda se abre sola para todos.",
       },
       {
         titulo: "Qué hace falta para lanzar",
         texto:
-          "Para prender \"Tienda lanzada\" tienen que estar guardados el nombre o razón social, el CUIT, el email de contacto y el WhatsApp. Mientras falte alguno, el interruptor no se puede prender y arriba aparece un aviso en amarillo con lo que falta: tocá cada uno para ir directo al campo, completalo y tocá \"Guardar cambios\". Con la tienda ya lanzada, esos datos se pueden cambiar pero no dejar vacíos.",
+          "Para abrir la tienda tienen que estar guardados el nombre o razón social, el CUIT, el email de contacto y el WhatsApp. Con la tienda abierta (o con la apertura ya programada), esos datos se pueden cambiar pero no dejar vacíos.",
       },
       {
         titulo: "Banner y barra de anuncios",

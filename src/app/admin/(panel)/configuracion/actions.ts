@@ -1,7 +1,8 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { isDeveloper, requireAdmin } from "@/lib/auth";
+import { argentinaLocalToIso } from "@/lib/launch";
 import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { mapStoreSettings, STORE_SETTINGS_COLUMNS, STORE_SETTINGS_TAG } from "@/lib/store-settings";
 import type { TablesUpdate } from "@/lib/database.types";
@@ -56,27 +57,68 @@ async function readSavedSettings() {
 }
 
 /**
- * Prende o apaga la tienda (el modo construcción).
- * Para PRENDERLA revisa los datos GUARDADOS (no lo que esté escrito sin
- * guardar en el formulario): si falta alguno obligatorio, no la lanza y
- * dice cuáles faltan. Apagarla se puede siempre.
+ * Lanzamiento (tarjeta "Lanzamiento", SOLO el desarrollador):
+ *   - setStoreLaunchedNow(true):  abre la tienda ahora (y borra la fecha programada).
+ *   - setStoreLaunchedNow(false): vuelve al modo construcción (y borra la fecha).
+ *   - scheduleStoreLaunch("2026-12-06T10:00"): se abre sola a esa hora (Argentina).
+ *   - scheduleStoreLaunch(null): quita la fecha programada.
+ * Para ABRIR o PROGRAMAR revisa los datos GUARDADOS: si falta alguno
+ * obligatorio, no lo hace y dice cuáles. Cerrar se puede siempre.
+ * La base vuelve a exigir is_developer() (set_store_launch).
  */
-export async function setStoreLaunched(launched: boolean): Promise<ActionResult> {
+export async function setStoreLaunchedNow(launched: unknown): Promise<ActionResult> {
   await requireAdmin();
   if (typeof launched !== "boolean") return { ok: false, error: "Valor inválido." };
-
+  if (!(await isDeveloper())) return { ok: false, error: NO_PERMISSION };
   if (launched) {
-    const saved = await readSavedSettings();
-    if (!saved) return { ok: false, error: GENERIC_ERROR };
-    const missing = missingForLaunch(saved);
-    if (missing.length > 0) {
-      return {
-        ok: false,
-        error: `Para lanzar la tienda falta completar: ${missing.map((m) => m.label).join(", ")}.`,
-      };
-    }
+    const blocked = await missingForLaunchError();
+    if (blocked) return { ok: false, error: blocked };
   }
-  return updateSettings({ is_launched: launched });
+  return setLaunch(launched, null);
+}
+
+export async function scheduleStoreLaunch(localDateTime: unknown): Promise<ActionResult> {
+  await requireAdmin();
+  if (!(await isDeveloper())) return { ok: false, error: NO_PERMISSION };
+  if (localDateTime === null) return setLaunch(false, null);
+
+  const iso = typeof localDateTime === "string" ? argentinaLocalToIso(localDateTime) : null;
+  if (!iso) return { ok: false, error: "Elegí la fecha y la hora." };
+  if (Date.parse(iso) <= Date.now() + 60_000) {
+    return { ok: false, error: "Elegí una fecha y hora que todavía no pasó (o usá «Mostrar la tienda ahora»)." };
+  }
+  const blocked = await missingForLaunchError();
+  if (blocked) return { ok: false, error: blocked };
+  return setLaunch(false, iso);
+}
+
+const NO_PERMISSION = "Solo el desarrollador puede lanzar o cerrar la tienda.";
+
+/** Los datos obligatorios GUARDADOS que faltan para abrir, en un mensaje (o null). */
+async function missingForLaunchError(): Promise<string | null> {
+  const saved = await readSavedSettings();
+  if (!saved) return GENERIC_ERROR;
+  const missing = missingForLaunch(saved);
+  return missing.length > 0
+    ? `Para lanzar la tienda falta completar: ${missing.map((m) => m.label).join(", ")}.`
+    : null;
+}
+
+async function setLaunch(launched: boolean, launchAtIso: string | null): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_store_launch", {
+    p_launched: launched,
+    // null = sin fecha programada (la función lo acepta; los tipos generados no marcan los parámetros nulos).
+    p_launch_at: launchAtIso as string,
+  });
+  if (error) {
+    console.error("[config] set_store_launch", error.code, error.message);
+    return { ok: false, error: error.code === "42501" ? NO_PERMISSION : GENERIC_ERROR };
+  }
+  updateTag(STORE_SETTINGS_TAG);
+  updateTag(STORE_PRODUCTS_TAG);
+  refresh();
+  return { ok: true };
 }
 
 /** Guarda redes, envío, local, datos del comercio y precios. */
@@ -87,10 +129,11 @@ export async function saveStoreSettings(formData: FormData): Promise<ActionResul
     SETTINGS_FIELDS.map((field) => [field, String(formData.get(field) ?? "")]),
   ) as SettingsInput;
 
-  // Con la tienda lanzada, los datos obligatorios no se pueden borrar.
+  // Con la tienda lanzada (o con la apertura programada), los datos
+  // obligatorios no se pueden borrar.
   const saved = await readSavedSettings();
   if (!saved) return { ok: false, error: GENERIC_ERROR };
-  const result = validateSettings(input, { isLaunched: saved.isLaunched });
+  const result = validateSettings(input, { isLaunched: saved.isLaunched || saved.launchAt !== null });
   if (!result.ok) {
     return { ok: false, error: "Revisá los datos marcados.", fieldErrors: result.fieldErrors };
   }
