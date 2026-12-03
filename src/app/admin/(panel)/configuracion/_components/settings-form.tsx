@@ -80,7 +80,7 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
     e.preventDefault();
 
     // Validación rápida en el navegador (el servidor valida de nuevo).
-    const check = validateSettings(values, { isLaunched: settings.isLaunched });
+    const check = validateSettings(values, { isLaunched: settings.isLaunched || settings.launchAt !== null });
     if (!check.ok) {
       setErrors(check.fieldErrors);
       toast.error("Revisá los datos marcados.");

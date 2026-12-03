@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isStoreOpen } from "@/lib/launch";
 import { isAlwaysPublic } from "@/lib/public-routes";
 import { updateSession } from "@/lib/supabase/proxy";
 
@@ -16,7 +17,8 @@ const ADMIN_LOGIN_PATH = "/admin/login";
  *      /admin/login        → siempre (es el ingreso del panel)
  *      sin sesión          → /admin/login?next=...
  *      con sesión, sin rol → /sin-acceso  (por ejemplo, una cuenta de cliente)
- * 3. Modo construcción (mientras la tienda no está lanzada):
+ * 3. Modo construcción (mientras la tienda no está abierta: ni a mano ni
+ *    por la fecha programada):
  *      - rutas de isAlwaysPublic() (src/lib/public-routes.ts) → se ven siempre
  *      - admins → ven la tienda real (con la barra de vista previa)
  *      - visitantes → ven "Muy pronto" en CUALQUIER ruta de la tienda, sin
@@ -67,9 +69,11 @@ export async function proxy(request: NextRequest) {
   // Una fila, en el mismo datacenter (São Paulo): unos pocos milisegundos.
   // No se guarda en memoria a propósito (la doc de Next pide no depender de
   // variables globales en el proxy), así el interruptor actúa al instante.
-  const { data, error } = await supabase.from("store_settings").select("is_launched").single();
+  // Abierta = a mano (is_launched) o porque llegó la hora programada (launch_at):
+  // así se abre sola a esa hora (src/lib/launch.ts).
+  const { data, error } = await supabase.from("store_settings").select("is_launched, launch_at").single();
   // Si la consulta falla: "Muy pronto" (mejor eso que mostrar una tienda a medias).
-  const launched = !error && data?.is_launched === true;
+  const launched = !error && !!data && isStoreOpen(data.is_launched === true, data.launch_at);
   if (launched) return response;
 
   const url = request.nextUrl.clone();

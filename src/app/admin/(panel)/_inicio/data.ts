@@ -2,6 +2,7 @@ import "server-only";
 import { requireAdmin } from "@/lib/auth";
 import { BUCKET_SQL, type Period } from "@/lib/dashboard-period";
 import { titleCase } from "@/lib/format";
+import { getStoreSettings } from "@/lib/store-settings";
 import { createClient } from "@/lib/supabase/server";
 import { VISIT_SOURCES, type VisitSource } from "@/lib/visit-source";
 import type { OrderRow } from "../pedidos/data";
@@ -112,9 +113,12 @@ export async function getDashboard(period: Period): Promise<Dashboard> {
   });
   if (error || !data) throw new Error("No se pudieron leer las ventas.");
   const raw = data as RawDashboard;
+  // La base solo sabe de is_launched; la tienda también puede estar abierta
+  // porque llegó la fecha programada (src/lib/launch.ts).
+  const { isLaunched } = await getStoreSettings();
 
   return {
-    launched: raw.launched === true,
+    launched: raw.launched === true || isLaunched,
     current: totals(raw.current),
     previous: totals(raw.previous),
     series: (raw.series ?? []).map((p) => ({ start: p.start, sales: num(p.sales), orders: num(p.orders) })),

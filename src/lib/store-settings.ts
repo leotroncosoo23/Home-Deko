@@ -9,6 +9,7 @@ import {
   type ActiveGlobalDiscount,
   type GlobalDiscountSettings,
 } from "@/lib/global-discount";
+import { isStoreOpen, secondsUntilLaunch } from "@/lib/launch";
 import { paymentAvailability, paymentMethodsSentence, processorNames } from "@/lib/payments/config";
 import { providerFor } from "@/lib/payments/routing";
 import { INSTALLMENT_OPTIONS, type InstallmentCount, parsePricingPreview, type PricingSettings } from "@/lib/pricing";
@@ -32,11 +33,16 @@ export const STORE_SETTINGS_TAG = "store-settings";
 
 /** Columnas que se pueden leer desde la tienda (ver el grant en la migración). */
 export const STORE_SETTINGS_COLUMNS =
-  "id, is_launched, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
+  "id, is_launched, launch_at, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
 
 export type StoreSettings = {
   id: string;
+  /** La tienda está ABIERTA ahora: a mano o porque llegó la fecha programada (src/lib/launch.ts). */
   isLaunched: boolean;
+  /** Se abrió a mano ("Mostrar la tienda ahora"). */
+  launchedManually: boolean;
+  /** Apertura programada (ISO), o null. */
+  launchAt: string | null;
   /** Solo dígitos, con código de país (ej.: 5492945123456). "" si no hay. */
   whatsapp: string;
   /** Usuario, sin @. */
@@ -75,6 +81,7 @@ export type StoreSettings = {
 type Row = {
   id: string;
   is_launched: boolean;
+  launch_at: string | null;
   whatsapp: string;
   instagram: string;
   tiktok: string;
@@ -106,7 +113,9 @@ type Row = {
 export function mapStoreSettings(row: Row): StoreSettings {
   return {
     id: row.id,
-    isLaunched: row.is_launched,
+    isLaunched: isStoreOpen(row.is_launched, row.launch_at),
+    launchedManually: row.is_launched,
+    launchAt: row.launch_at,
     whatsapp: row.whatsapp,
     instagram: row.instagram,
     tiktok: row.tiktok,
@@ -137,11 +146,14 @@ export function mapStoreSettings(row: Row): StoreSettings {
   };
 }
 
-/** La configuración, cacheada hasta que se guarde desde el panel. */
+/**
+ * La configuración, cacheada hasta que se guarde desde el panel. Con una
+ * apertura programada, la caché vence JUSTO a esa hora: "Muy pronto", el pie
+ * y la barra de vista previa pasan solos a "abierta".
+ */
 export async function getStoreSettings(): Promise<StoreSettings> {
   "use cache";
   cacheTag(STORE_SETTINGS_TAG);
-  cacheLife("max");
 
   const supabase = createPublicClient();
   const { data, error } = await supabase
@@ -151,7 +163,11 @@ export async function getStoreSettings(): Promise<StoreSettings> {
 
   // Si falla, error (no se cachea): nunca guardar en caché datos inventados.
   if (error || !data) throw new Error("No se pudo leer la configuración de la tienda.");
-  return mapStoreSettings(data);
+  const settings = mapStoreSettings(data);
+  const untilLaunch = settings.isLaunched ? null : secondsUntilLaunch(settings.launchAt);
+  if (untilLaunch === null) cacheLife("max");
+  else cacheLife({ stale: Math.min(60, untilLaunch), revalidate: untilLaunch, expire: untilLaunch });
+  return settings;
 }
 
 export function toInstallmentCount(n: number): InstallmentCount {

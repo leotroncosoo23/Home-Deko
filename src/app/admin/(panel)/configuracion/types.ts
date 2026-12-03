@@ -8,7 +8,12 @@ import type { SettingsField } from "./schema";
 
 /** La configuración tal como la muestra el panel. */
 export type AdminSettings = {
+  /** Abierta ahora (a mano o por la fecha programada). */
   isLaunched: boolean;
+  /** Se abrió a mano. */
+  launchedManually: boolean;
+  /** Apertura programada (ISO), o null. Tarjeta "Lanzamiento", solo desarrollador. */
+  launchAt: string | null;
   whatsapp: string;
   instagram: string;
   tiktok: string;

@@ -1290,6 +1290,7 @@ export type Database = {
           installments_max: number
           installments_mp_fallback: boolean
           is_launched: boolean
+          launch_at: string | null
           list_surcharge_percent: number
           national_tax_percent: number
           nave_installments_enabled: boolean
@@ -1324,6 +1325,7 @@ export type Database = {
           installments_max?: number
           installments_mp_fallback?: boolean
           is_launched?: boolean
+          launch_at?: string | null
           list_surcharge_percent?: number
           national_tax_percent?: number
           nave_installments_enabled?: boolean
@@ -1357,6 +1359,7 @@ export type Database = {
           installments_max?: number
           installments_mp_fallback?: boolean
           is_launched?: boolean
+          launch_at?: string | null
           list_surcharge_percent?: number
           national_tax_percent?: number
           nave_installments_enabled?: boolean
@@ -2055,6 +2058,10 @@ export type Database = {
           p_tracking_url?: string
         }
         Returns: Database["public"]["Enums"]["fulfillment_status"]
+      }
+      set_store_launch: {
+        Args: { p_launch_at: string; p_launched: boolean }
+        Returns: undefined
       }
       set_withdrawal_status: {
         Args: { p_id: string; p_note?: string; p_status: string }

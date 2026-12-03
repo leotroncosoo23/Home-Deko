@@ -6,6 +6,8 @@ import { SocialLinks } from "@/components/social-links";
 import { StoreHighlights } from "@/components/store/store-highlights";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { highlightMissing } from "@/components/legal/legal-document";
+import { LaunchCountdown } from "@/components/launch-countdown";
+import { formatLaunchDate } from "@/lib/launch";
 import { datosComercio, getStoreSettings, redesSociales } from "@/lib/store-settings";
 
 const DESCRIPTION =
@@ -36,6 +38,10 @@ export default async function ComingSoonPage() {
   const settings = await getStoreSettings();
   const c = datosComercio(settings);
   const redes = redesSociales(settings);
+  // Apertura programada (tarjeta "Lanzamiento" del panel): fecha y cuenta
+  // regresiva. getStoreSettings() vence justo a esa hora, y la cuenta
+  // regresiva recarga la página al llegar a cero (el proxy ya muestra la tienda).
+  const launchAt = !settings.isLaunched ? settings.launchAt : null;
 
   return (
     <div className="flex flex-1 flex-col bg-surface">
@@ -53,6 +59,15 @@ export default async function ComingSoonPage() {
             <br className="hidden sm:block" /> Estamos preparando nuestra tienda online.
           </p>
         </header>
+
+        {launchAt && (
+          <section aria-labelledby="lanzamiento" className="surface-card flex flex-col items-center gap-4 p-5 text-center sm:p-8">
+            <h2 id="lanzamiento" className="text-lg font-semibold tracking-tight">
+              Abrimos el {formatLaunchDate(launchAt)}
+            </h2>
+            <LaunchCountdown launchAt={launchAt} reloadAtZero />
+          </section>
+        )}
 
         <section aria-labelledby="que-es" className="surface-card flex flex-col gap-5 p-5 sm:p-8">
           <h2 id="que-es" className="text-lg font-semibold tracking-tight">

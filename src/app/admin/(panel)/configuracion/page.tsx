@@ -16,7 +16,8 @@ import {
   paymentAvailability,
   paymentCopy,
 } from "@/lib/payments/config";
-import { providersFor, type PaymentPlan } from "@/lib/payments/routing";
+import { isTestCredentials } from "@/lib/mercadopago";
+import { availablePlans, providersFor, type PaymentPlan } from "@/lib/payments/routing";
 import { siteUrl } from "@/lib/site-url";
 import { getSettingsForAdmin } from "./data";
 import { missingForLaunch } from "./schema";
@@ -54,16 +55,46 @@ async function Settings() {
   const settings = await getSettingsForAdmin();
   // key: después de guardar, el formulario arranca de nuevo con lo guardado
   // (sin los interruptores que se guardan por su cuenta).
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { isLaunched, installmentsMpFallback, naveSingleEnabled, naveInstallmentsEnabled, ...formSettings } = settings;
+  /* eslint-disable @typescript-eslint/no-unused-vars */
+  const {
+    isLaunched,
+    launchedManually,
+    launchAt,
+    installmentsMpFallback,
+    naveSingleEnabled,
+    naveInstallmentsEnabled,
+    ...formSettings
+  } = settings;
+  /* eslint-enable @typescript-eslint/no-unused-vars */
   const developer = await isDeveloper();
   return (
     <div className="flex max-w-3xl flex-col gap-6">
-      <LaunchCard isLaunched={isLaunched} missing={missingForLaunch(settings)} />
+      {/* Lanzar, programar o cerrar la tienda: solo el desarrollador. */}
+      {developer && (
+        <LaunchCard
+          isLaunched={isLaunched}
+          launchAt={launchAt}
+          missing={missingForLaunch(settings)}
+          payments={await launchPaymentsCheck(settings)}
+        />
+      )}
       <SettingsForm key={JSON.stringify(formSettings)} settings={settings} />
       {developer && <PaymentsCard status={paymentsStatus(settings)} />}
     </div>
   );
+}
+
+/** Chequeo de pagos para la tarjeta "Lanzamiento": ¿hay con qué cobrar? ¿Mercado Pago es de prueba? */
+async function launchPaymentsCheck(settings: AdminSettings) {
+  const availability = paymentAvailability(settings);
+  const name = (plan: PaymentPlan) => joinOr(providersFor(plan, availability).map((p) => paymentCopy(p).name));
+  const single = name("single");
+  const installments = name("installments");
+  const summary = [single && `1 pago con ${single}`, installments && `cuotas con ${installments}`]
+    .filter(Boolean)
+    .join(" · ");
+  const testCredentials = mercadoPagoConfigured() ? await isTestCredentials().catch(() => false) : false;
+  return { ready: availablePlans(availability).length > 0, summary, testCredentials };
 }
 
 /** Para la tarjeta del desarrollador: solo sí/no y nombres de variables, nunca valores. */

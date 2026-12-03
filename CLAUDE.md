@@ -383,11 +383,19 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   y la garantía por falla van siempre en los Términos, sin importar `exchange_days` (son ley).
 
 ### Modo construcción (paso 0, implementado)
-- `src/proxy.ts`: si `is_launched` es false, los visitantes ven "Muy pronto" en **cualquier** ruta de la
+- `src/proxy.ts`: si la tienda no está ABIERTA, los visitantes ven "Muy pronto" en **cualquier** ruta de la
   tienda (rewrite a `/muy-pronto`, la URL no cambia; `/muy-pronto` directo redirige a `/`).
+- **Abierta** = `is_launched` (a mano) **o** `launch_at` ya pasó (lanzamiento programado, rama
+  `lanzamiento-programado`): `isStoreOpen()` en `src/lib/launch.ts`, la usan el proxy (en cada visita, así se abre
+  sola a la hora exacta, sin cron) y `mapStoreSettings` (`isLaunched` = abierta). `getStoreSettings()` vence su caché
+  justo a la hora programada. "Muy pronto" muestra la fecha y una cuenta regresiva (`LaunchCountdown`) que recarga
+  la página al llegar a cero.
+- Lanzar, programar o cerrar: **solo el desarrollador**, tarjeta "Lanzamiento" en Configuración (`launch-card.tsx`:
+  programar fecha y hora de Argentina, cuenta regresiva, "Mostrar la tienda ahora" con confirmación, chequeo de datos
+  obligatorios y de pagos). Base: `set_store_launch(p_launched, p_launch_at)` (definer + `is_developer()`); desde
+  `20261213000001` los dueños ya no tienen update sobre `is_launched`.
 - Los **admins logueados** (rol del token) ven la tienda real (grupo `src/app/(tienda)/`) con la barra
   "Vista previa: la tienda todavía no está publicada".
-- Se lanza con el interruptor "Tienda lanzada" en Configuración (pide confirmación).
 - Las rutas de `src/lib/public-routes.ts` (`/privacidad`, `/terminos`, login) se ven siempre.
 - Indexación sin lanzar: `/`, `/privacidad` y `/terminos` indexables (Google); el resto `noindex`
   (header `X-Robots-Tag` en el rewrite y metadata del layout de `(tienda)`).
