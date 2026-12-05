@@ -22,6 +22,8 @@ type LogoProps = {
   preload?: boolean;
   /** true si al lado ya está escrito "Home Deko" (así el lector de pantalla no lo repite). */
   decorative?: boolean;
+  /** Para mostrarlo más grande que el ancho de SIZES (ej.: "(min-width: 640px) 288px, 208px"). */
+  sizes?: string;
 };
 
 const FILES = {
@@ -43,20 +45,14 @@ const SIZES = {
 } as const;
 
 /** Logo de Home Deko (archivos reales en public/brand/). */
-export function Logo({
-  variant = "horizontal",
-  tone = "dark",
-  className,
-  preload,
-  decorative,
-}: LogoProps) {
+export function Logo({ variant = "horizontal", tone = "dark", className, preload, decorative, sizes }: LogoProps) {
   return (
     <Image
       // width/height salen del archivo importado: proporción exacta, sin
       // deformarse ni avisos de Next. El tamaño en pantalla lo da className.
       src={FILES[variant][tone]}
       alt={decorative ? "" : "Home Deko"}
-      sizes={SIZES[variant]}
+      sizes={sizes ?? SIZES[variant]}
       // Los trazos finos del logo se notan con la compresión por defecto (75)
       quality={90}
       preload={preload}
