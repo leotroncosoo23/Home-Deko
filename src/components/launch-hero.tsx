@@ -131,6 +131,26 @@ export function LaunchHero({
   );
 }
 
+/**
+ * Lo que se ve una fracción de segundo mientras llega la apertura (se lee
+ * fresca de la base): el mismo fondo rojo, el logo y la cuenta con guiones.
+ */
+export function LaunchHeroShell({ logo }: { logo: ReactNode }) {
+  return (
+    <section aria-busy className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#a81f20] text-white">
+      <Backdrop />
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-6 px-4 pt-8 pb-4 text-center sm:gap-8 sm:pt-12">
+        {logo}
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold tracking-[0.14em] uppercase ring-1 ring-white/35 sm:text-sm">
+          <Sparkles aria-hidden className="size-3.5 sm:size-4" />
+          Gran apertura online
+        </span>
+        <Countdown left={null} lastMinute={false} />
+      </div>
+    </section>
+  );
+}
+
 /** Archivo de calendario de la apertura (src/app/api/apertura/route.ts). */
 const ICS_URL = "/api/apertura";
 
