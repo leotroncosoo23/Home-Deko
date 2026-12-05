@@ -10,6 +10,7 @@ import { LaunchHero } from "@/components/launch-hero";
 import { formatLaunchDate, launchCalendarUrl, launchPreview } from "@/lib/launch";
 import { siteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
+import { WHATSAPP_CHANNEL_URL } from "@/lib/whatsapp-channel";
 import { datosComercio, getStoreSettings, redesSociales } from "@/lib/store-settings";
 
 const DESCRIPTION =
@@ -56,6 +57,8 @@ export default async function ComingSoonPage() {
             launchAt={launchAt}
             dateText={formatLaunchDate(launchAt)}
             calendarUrl={launchCalendarUrl(launchAt, siteUrl())}
+            storeUrl={siteUrl()}
+            whatsappChannelUrl={WHATSAPP_CHANNEL_URL}
             moreHref="#que-es"
             logo={
               <h1>

@@ -5,6 +5,7 @@ import {
   formatLaunchDate,
   isoToArgentinaLocal,
   isStoreOpen,
+  launchAndroidCalendarIntent,
   launchCalendarUrl,
   launchIcs,
   launchPhase,
@@ -85,6 +86,32 @@ describe("agendar en Google Calendar", () => {
   });
 });
 
+describe("app de calendario de Android", () => {
+  it("abre 'Nuevo evento' con todo cargado y vuelve al .ics si no puede", () => {
+    const url = launchAndroidCalendarIntent(
+      LAUNCH,
+      "https://www.homedekotrevelin.com",
+      "https://www.homedekotrevelin.com/api/apertura",
+    )!;
+    expect(
+      url.startsWith("intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;"),
+    ).toBe(true);
+    expect(url.endsWith(";end")).toBe(true);
+    expect(url).toContain(`l.beginTime=${Date.parse(LAUNCH)}`);
+    expect(url).toContain(`l.endTime=${Date.parse(LAUNCH) + 3_600_000}`);
+    expect(url).toContain(`S.title=${encodeURIComponent("Apertura de la tienda online de Home Deko")}`);
+    expect(url).toContain(
+      `S.browser_fallback_url=${encodeURIComponent("https://www.homedekotrevelin.com/api/apertura")}`,
+    );
+    // Ningún ";" suelto dentro de los textos (cortaría el intent).
+    expect(url.split(";").every((p) => p === "intent:#Intent" || p === "end" || /^[A-Za-z._]+=/.test(p))).toBe(true);
+  });
+
+  it("fecha rota → null", () => {
+    expect(launchAndroidCalendarIntent("no-es-fecha", null, "/api/apertura")).toBeNull();
+  });
+});
+
 describe("archivo de calendario (.ics)", () => {
   const stamp = new Date("2026-12-04T22:00:00.000Z");
 
@@ -112,7 +139,12 @@ describe("archivo de calendario (.ics)", () => {
 
 describe("cuenta regresiva", () => {
   it("días, horas, minutos y segundos", () => {
-    expect(countdownParts((2 * 86400 + 3 * 3600 + 4 * 60 + 5) * 1000)).toEqual({ days: 2, hours: 3, minutes: 4, seconds: 5 });
+    expect(countdownParts((2 * 86400 + 3 * 3600 + 4 * 60 + 5) * 1000)).toEqual({
+      days: 2,
+      hours: 3,
+      minutes: 4,
+      seconds: 5,
+    });
     expect(countdownParts(-1000)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0 });
   });
 });
