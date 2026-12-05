@@ -1,7 +1,6 @@
-import { connection } from "next/server";
-import { launchIcs, launchPreview } from "@/lib/launch";
+import { launchIcs } from "@/lib/launch";
+import { getUpcomingLaunch } from "@/lib/launch-status";
 import { siteUrl } from "@/lib/site-url";
-import { getStoreSettings } from "@/lib/store-settings";
 
 /**
  * GET /api/apertura → archivo de calendario (.ics) con la apertura programada
@@ -14,9 +13,7 @@ import { getStoreSettings } from "@/lib/store-settings";
  * abierta) → 404.
  */
 export async function GET() {
-  await connection();
-  const settings = await getStoreSettings();
-  const launchAt = !settings.isLaunched ? (launchPreview() ?? settings.launchAt) : null;
+  const launchAt = await getUpcomingLaunch();
   const ics = launchAt ? launchIcs(launchAt, siteUrl(), new Date()) : null;
   if (!ics) return new Response("No hay una apertura programada.", { status: 404 });
 
