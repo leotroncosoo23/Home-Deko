@@ -100,6 +100,37 @@ export function launchCalendarUrl(launchAt: string, storeUrl: string | null): st
 const CALENDAR_TITLE = "Apertura de la tienda online de Home Deko";
 
 /**
+ * Link para Android que abre la APP de calendario del celular (que ya tiene
+ * la cuenta iniciada) en "Nuevo evento", con todo cargado: así no pide
+ * iniciar sesión como la web de Google Calendar. Si el celular no puede
+ * abrirla, Chrome va a fallbackUrl (el archivo .ics).
+ * Formato "intent:" de Chrome para Android; los textos van codificados.
+ */
+export function launchAndroidCalendarIntent(
+  launchAt: string,
+  storeUrl: string | null,
+  fallbackUrl: string,
+): string | null {
+  const start = Date.parse(launchAt);
+  if (!Number.isFinite(start)) return null;
+  const enc = encodeURIComponent;
+  const description = storeUrl
+    ? `Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa. Entrá en ${storeUrl}`
+    : "Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa.";
+  const parts = [
+    "action=android.intent.action.INSERT",
+    "type=vnd.android.cursor.item/event",
+    `S.title=${enc(CALENDAR_TITLE)}`,
+    `S.description=${enc(description)}`,
+    ...(storeUrl ? [`S.eventLocation=${enc(storeUrl)}`] : []),
+    `l.beginTime=${start}`,
+    `l.endTime=${start + 60 * 60 * 1000}`,
+    `S.browser_fallback_url=${enc(fallbackUrl)}`,
+  ];
+  return `intent:#Intent;${parts.join(";")};end`;
+}
+
+/**
  * Archivo de calendario (.ics) con la apertura: en iPhone abre directo
  * "Agregar al calendario" con todo cargado; en Android y en la compu, el
  * calendario que tenga la persona. Evento de 1 hora y aviso 1 hora antes.

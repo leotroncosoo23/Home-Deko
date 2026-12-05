@@ -2,9 +2,10 @@
 
 import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, PartyPopper, Sparkles } from "lucide-react";
-import { countdownParts, launchPhase, type LaunchPhase } from "@/lib/launch";
+import { countdownParts, launchAndroidCalendarIntent, launchPhase, type LaunchPhase } from "@/lib/launch";
 import { cn } from "@/lib/utils";
 import { useLaunchCountdown } from "./launch-countdown";
+import { WhatsAppIcon } from "./store/whatsapp-icon";
 
 /**
  * Gran apertura: la página "Muy pronto" a PANTALLA COMPLETA cuando hay una
@@ -14,7 +15,7 @@ import { useLaunchCountdown } from "./launch-countdown";
  *   - Logo blanco (es el <h1> "Home Deko": lo pasa la página en `logo`).
  *   - Cuenta regresiva grande; cada número que cambia entra animado.
  *   - El título se pone más intenso a medida que se acerca (launchPhase).
- *   - "Agendalo": abre Google Calendar con el evento cargado.
+ *   - "Avisame por WhatsApp" (canal) y "Agendalo en tu calendario" (StayTuned).
  *   - Al llegar a cero: papelitos, "¡Ya abrimos!" y recarga la página (el
  *     proxy ya muestra la tienda).
  *   - "Conocé más" baja al resto de la página.
@@ -33,13 +34,20 @@ export function LaunchHero({
   launchAt,
   dateText,
   calendarUrl,
+  storeUrl,
+  whatsappChannelUrl,
   logo,
   moreHref,
 }: {
   launchAt: string;
   /** "domingo 6 de diciembre a las 10:00" (armado en el servidor). */
   dateText: string;
+  /** Google Calendar con el evento cargado (para la compu). */
   calendarUrl: string | null;
+  /** URL pública de la tienda (va en el evento del calendario). */
+  storeUrl: string | null;
+  /** Canal de WhatsApp de Home Deko ("Avisame por WhatsApp"). */
+  whatsappChannelUrl: string | null;
   /** El <h1> con el logo blanco. */
   logo: ReactNode;
   /** Ancla del resto de la página ("#que-es"). */
@@ -100,7 +108,14 @@ export function LaunchHero({
           </p>
         )}
 
-        {!open && <AddToCalendar googleUrl={calendarUrl} />}
+        {!open && (
+          <StayTuned
+            whatsappChannelUrl={whatsappChannelUrl}
+            googleUrl={calendarUrl}
+            launchAt={launchAt}
+            storeUrl={storeUrl}
+          />
+        )}
       </div>
 
       {!open && (
@@ -124,54 +139,81 @@ function subscribeNoop() {
   return () => {};
 }
 
-/** iPhone o iPad (el iPad nuevo se presenta como Mac, pero con pantalla táctil). */
-function detectApple() {
+type Device = "apple" | "android" | "other";
+
+/** iPhone/iPad (el iPad nuevo se presenta como Mac, pero con pantalla táctil), Android u otro. */
+function detectDevice(): Device {
   const ua = navigator.userAgent;
-  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return "apple";
+  if (/Android/i.test(ua)) return "android";
+  return "other";
 }
 
 /**
- * "Agendalo", con todo cargado y a un toque de guardarlo:
- *   - iPhone/iPad: el archivo .ics → el teléfono muestra "Agregar al calendario".
- *   - Android y compu: Google Calendar con el evento cargado ("Guardar").
- * Abajo, un link chico con la otra opción (Outlook, Samsung, otro calendario…).
+ * Cómo enterarse de la apertura, sin iniciar sesión en ningún lado:
+ *   1. "Avisame por WhatsApp" (botón grande): sumarse al canal de Home Deko.
+ *   2. "Agendalo en tu calendario" (link): con todo cargado, en la app del
+ *      celular, que ya tiene la cuenta iniciada:
+ *        - iPhone/iPad: el archivo .ics → "Agregar al calendario".
+ *        - Android: abre la app de calendario en "Nuevo evento"; si no
+ *          puede, baja el .ics (launchAndroidCalendarIntent).
+ *        - Compu: Google Calendar en la web (o el .ics si no hay link).
  * Ninguna página puede agendar sin que la persona lo confirme: esto es lo más corto.
  */
-function AddToCalendar({ googleUrl }: { googleUrl: string | null }) {
-  // En el servidor no se sabe el dispositivo: arranca con Google y, ya en el
-  // navegador, cambia a .ics si es un iPhone.
-  const apple = useSyncExternalStore(subscribeNoop, detectApple, () => false);
-  const primaryIsIcs = apple || !googleUrl;
+function StayTuned({
+  whatsappChannelUrl,
+  googleUrl,
+  launchAt,
+  storeUrl,
+}: {
+  whatsappChannelUrl: string | null;
+  googleUrl: string | null;
+  launchAt: string;
+  storeUrl: string | null;
+}) {
+  // En el servidor no se sabe el dispositivo: arranca como compu y, ya en el
+  // navegador, cambia al link del celular.
+  const device = useSyncExternalStore(subscribeNoop, detectDevice, (): Device => "other");
 
-  const primaryClass =
-    "inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand shadow-lg shadow-black/20 transition hover:scale-[1.04] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:px-8 sm:text-base";
-  const secondaryClass =
-    "rounded text-xs text-white/85 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:text-sm";
+  let calendar: { href: string; newTab: boolean };
+  if (device === "android") {
+    const intent = launchAndroidCalendarIntent(launchAt, storeUrl, `${window.location.origin}${ICS_URL}`);
+    calendar = { href: intent ?? ICS_URL, newTab: false };
+  } else if (device === "other" && googleUrl) {
+    calendar = { href: googleUrl, newTab: true };
+  } else {
+    calendar = { href: ICS_URL, newTab: false };
+  }
+
+  const buttonClass =
+    "inline-flex h-12 items-center gap-2.5 rounded-full bg-white px-6 text-sm font-semibold text-foreground shadow-lg shadow-black/20 transition hover:scale-[1.04] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:px-8 sm:text-base";
+  const linkClass =
+    "inline-flex items-center gap-1.5 rounded text-sm text-white/90 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:text-base";
+  const calendarLink = (
+    <a
+      href={calendar.href}
+      {...(calendar.newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      className={whatsappChannelUrl ? linkClass : buttonClass}
+    >
+      <CalendarPlus aria-hidden className="size-4 shrink-0" />
+      Agendalo en tu calendario
+      {calendar.newTab && <span className="sr-only">(se abre en otra pestaña)</span>}
+    </a>
+  );
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      {primaryIsIcs ? (
-        <a href={ICS_URL} className={primaryClass}>
-          <CalendarPlus aria-hidden className="size-5" />
-          Agendalo en tu calendario
-        </a>
-      ) : (
-        <a href={googleUrl!} target="_blank" rel="noopener noreferrer" className={primaryClass}>
-          <CalendarPlus aria-hidden className="size-5" />
-          Agendalo en tu calendario
-          <span className="sr-only">(Google Calendar, se abre en otra pestaña)</span>
-        </a>
+    <div className="flex flex-col items-center gap-4">
+      {whatsappChannelUrl && (
+        <div className="flex flex-col items-center gap-2">
+          <a href={whatsappChannelUrl} target="_blank" rel="noopener noreferrer" className={buttonClass}>
+            <WhatsAppIcon className="size-6 text-[#25D366]" />
+            Avisame por WhatsApp
+            <span className="sr-only">(canal de Home Deko, se abre en otra pestaña)</span>
+          </a>
+          <p className="text-xs text-white/85 sm:text-sm">Seguí nuestro canal y te avisamos apenas abrimos.</p>
+        </div>
       )}
-
-      {primaryIsIcs && googleUrl ? (
-        <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={secondaryClass}>
-          ¿Usás Google Calendar? Agendalo acá
-        </a>
-      ) : (
-        <a href={ICS_URL} className={secondaryClass}>
-          ¿Usás otro calendario? Descargá el evento
-        </a>
-      )}
+      {calendarLink}
     </div>
   );
 }
