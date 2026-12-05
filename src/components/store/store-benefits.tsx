@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
  * Barra de beneficios, debajo del banner del inicio.
  * Celular: 2 × 2 (nada se corta). Desde tablet: 4 en una fila.
  * Sin marcas de medios de pago. Con las cuotas prendidas (Configuración →
- * Precios), "Pago seguro con tarjeta" pasa a "N cuotas sin interés".
+ * Precios), "Pago seguro con tarjeta" pasa a "N cuotas sin interés"; con el
+ * envío gratis (Configuración → Envío), "Envíos a todo el país" pasa a
+ * "Envío gratis desde $ X".
  */
 const BENEFITS = [
   { icon: Truck, text: "Envíos a todo el país" },
@@ -17,11 +19,22 @@ const BENEFITS = [
   { icon: RefreshCcw, text: "Cambios y devoluciones", href: "/cambios-y-devoluciones" },
 ] as const;
 
-export function StoreBenefits({ className, pricing }: { className?: string; pricing: PricingSettings }) {
+export function StoreBenefits({
+  className,
+  pricing,
+  freeShippingFrom,
+}: {
+  className?: string;
+  pricing: PricingSettings;
+  /** "$ 80.000" si hay envío gratis desde un monto, o null. */
+  freeShippingFrom: string | null;
+}) {
   const benefits = BENEFITS.map((b) =>
     b.icon === CreditCard && pricing.installmentsEnabled
       ? { ...b, text: `${pricing.installmentsMax} cuotas sin interés` }
-      : b,
+      : b.icon === Truck && freeShippingFrom
+        ? { ...b, text: `Envío gratis desde ${freeShippingFrom}` }
+        : b,
   );
   return (
     <section aria-label="Beneficios de comprar en Home Deko" className={cn("border-b bg-background", className)}>

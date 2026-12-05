@@ -80,6 +80,11 @@ function costoEnvio(D: DatosTienda) {
   return D.envio ? `${D.envio}, precio fijo a cualquier lugar del país` : "gratis, a cualquier lugar del país";
 }
 
+/** " En compras desde $ 80.000, el envío es gratis." o "" (para sumar al final de una frase). */
+function envioGratis(D: DatosTienda) {
+  return D.envio && D.envioGratisDesde ? ` En compras desde ${D.envioGratisDesde}, el envío es gratis.` : "";
+}
+
 /** "Despachamos tu pedido en 24 a 48 h hábiles desde que se aprueba el pago." o false. */
 function plazoDespacho(D: DatosTienda): Texto {
   return D.despacho && `Despachamos tu pedido en ${D.despacho} desde que se aprueba el pago.`;
@@ -179,7 +184,7 @@ export function envios(D: DatosTienda): PaginaInfo {
   return {
     titulo: "Envíos y retiro",
     descripcion: D.envio
-      ? `Envío a domicilio a todo el país por ${D.envio} fijo, o retiro gratis en el local de Home Deko.`
+      ? `Envío a domicilio a todo el país por ${D.envio} fijo${D.envioGratisDesde ? ` (gratis desde ${D.envioGratisDesde})` : ""}, o retiro gratis en el local de Home Deko.`
       : "Envío a domicilio a todo el país o retiro gratis en el local de Home Deko.",
     intro: "Elegí cómo recibir tu compra: te la mandamos a cualquier lugar del país o la pasás a buscar por el local.",
     secciones: [
@@ -188,7 +193,9 @@ export function envios(D: DatosTienda): PaginaInfo {
         titulo: "Envío a domicilio",
         icono: "truck",
         bloques: [
-          `El envío cuesta ${costoEnvio(D)}, sin importar cuántos productos compres.`,
+          envioGratis(D)
+            ? `El envío cuesta ${costoEnvio(D)}.${envioGratis(D)}`
+            : `El envío cuesta ${costoEnvio(D)}, sin importar cuántos productos compres.`,
           plazoDespacho(D),
           "El tiempo de entrega depende de la zona. Cuando despachamos tu pedido te mandamos un email con el código de seguimiento.",
           "Revisá bien la dirección al comprar: podés sumar piso, departamento e indicaciones para quien entrega.",
@@ -327,7 +334,7 @@ export function preguntasFrecuentes(D: DatosTienda): {
     },
     {
       pregunta: "¿Cuánto cuesta el envío?",
-      respuesta: [`El envío a domicilio cuesta ${costoEnvio(D)}. Retirar en el local es gratis.`],
+      respuesta: [`El envío a domicilio cuesta ${costoEnvio(D)}.${envioGratis(D)} Retirar en el local es gratis.`],
     },
     {
       pregunta: "¿Cuánto tarda en llegar mi pedido?",

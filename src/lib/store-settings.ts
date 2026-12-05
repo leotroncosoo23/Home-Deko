@@ -13,6 +13,7 @@ import { isStoreOpen, secondsUntilLaunch } from "@/lib/launch";
 import { paymentAvailability, paymentMethodsSentence, processorNames } from "@/lib/payments/config";
 import { providerFor } from "@/lib/payments/routing";
 import { INSTALLMENT_OPTIONS, type InstallmentCount, parsePricingPreview, type PricingSettings } from "@/lib/pricing";
+import type { ShippingSettings } from "@/lib/shipping";
 import { createPublicClient } from "@/lib/supabase/public";
 
 /**
@@ -33,7 +34,7 @@ export const STORE_SETTINGS_TAG = "store-settings";
 
 /** Columnas que se pueden leer desde la tienda (ver el grant en la migración). */
 export const STORE_SETTINGS_COLUMNS =
-  "id, is_launched, launch_at, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount";
+  "id, is_launched, launch_at, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount, free_shipping_enabled, free_shipping_min";
 
 export type StoreSettings = {
   id: string;
@@ -49,6 +50,9 @@ export type StoreSettings = {
   instagram: string;
   tiktok: string;
   shippingCost: number;
+  /** Envío gratis desde un monto (Configuración → Envío). Ver src/lib/shipping.ts. */
+  freeShippingEnabled: boolean;
+  freeShippingMin: number;
   storeAddress: string;
   storeHours: string;
   /** Días para cambios por gusto (sin falla). 0 = no se aceptan. */
@@ -107,6 +111,8 @@ type Row = {
   global_discount_starts_on: string | null;
   global_discount_ends_on: string | null;
   coupons_during_global_discount: boolean;
+  free_shipping_enabled: boolean;
+  free_shipping_min: number;
 };
 
 /** Fila de la base → objeto que usa la app (también lo usa el panel). */
@@ -120,6 +126,8 @@ export function mapStoreSettings(row: Row): StoreSettings {
     instagram: row.instagram,
     tiktok: row.tiktok,
     shippingCost: Number(row.shipping_cost),
+    freeShippingEnabled: row.free_shipping_enabled,
+    freeShippingMin: Number(row.free_shipping_min),
     storeAddress: row.store_address,
     storeHours: row.store_hours,
     exchangeDays: row.exchange_days,
@@ -200,6 +208,30 @@ export function pricingPreview(): PricingSettings | null {
 }
 
 // ---------------------------------------------------------------------------
+// Envío
+// ---------------------------------------------------------------------------
+
+/**
+ * Lo que necesita shippingCostFor() (src/lib/shipping.ts). Con el envío en
+ * $ 0, "envío gratis desde" no tiene sentido: freeFrom queda en null.
+ *
+ * Solo en desarrollo: FREE_SHIPPING_PREVIEW="80000" en .env.local lo simula
+ * para ver la tienda sin tocar la configuración real. Solo cambia lo que se
+ * MUESTRA (en local, create_order cobra lo de la base). En producción se ignora.
+ */
+export function shippingFrom(s: StoreSettings): ShippingSettings {
+  const preview = process.env.NODE_ENV === "production" ? NaN : Number(process.env.FREE_SHIPPING_PREVIEW);
+  const freeFrom = preview > 0 ? preview : s.freeShippingEnabled ? s.freeShippingMin : null;
+  return { cost: s.shippingCost, freeFrom: s.shippingCost > 0 ? freeFrom : null };
+}
+
+/** "$ 80.000" si hay envío gratis desde un monto, o null. */
+export function freeShippingFromText(s: StoreSettings): string | null {
+  const { freeFrom } = shippingFrom(s);
+  return freeFrom === null ? null : formatPrice(freeFrom);
+}
+
+// ---------------------------------------------------------------------------
 // Descuento general
 // ---------------------------------------------------------------------------
 
@@ -259,6 +291,7 @@ export function datosComercio(s: StoreSettings): DatosComercio {
     cambiosDias: s.exchangeDays,
     // "$ 20.000" en vez de "$ 20.000,00" (en un texto se lee mejor sin centavos)
     envioDomicilio: formatPrice(s.shippingCost),
+    envioGratisDesde: freeShippingFromText(s),
     // Opcional (no es un dato legal obligatorio): vacío = la frase no aparece.
     despacho: s.dispatchTime.trim(),
     // Quién procesa los pagos: los medios que la tienda usa hoy ("Mercado Pago o Getnet"…).
@@ -275,6 +308,8 @@ export function datosComercio(s: StoreSettings): DatosComercio {
 export type DatosTienda = {
   /** "$ 20.000", o null si el envío es gratis (costo 0). */
   envio: string | null;
+  /** "$ 80.000" si hay envío gratis desde un monto, o null. */
+  envioGratisDesde: string | null;
   despacho: string | null;
   direccion: string | null;
   horarios: string | null;
@@ -294,6 +329,7 @@ export function datosTienda(s: StoreSettings, mensajeWhatsApp?: string): DatosTi
   const whatsapp = whatsappLink(s, mensajeWhatsApp);
   return {
     envio: s.shippingCost > 0 ? formatPrice(s.shippingCost) : null,
+    envioGratisDesde: freeShippingFromText(s),
     despacho: s.dispatchTime.trim() || null,
     direccion: s.storeAddress.trim() || null,
     horarios: s.storeHours.trim() || null,

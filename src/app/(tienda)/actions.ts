@@ -6,7 +6,7 @@ import { z } from "zod";
 import { CART_MAX_ITEMS, CART_MAX_QTY, type CartData, type CartLine } from "@/lib/cart";
 import { getPrices } from "@/lib/pricing";
 import { previewVariantPrice } from "@/lib/store-data";
-import { getStoreSettings, globalDiscountFrom, pricingFrom } from "@/lib/store-settings";
+import { getStoreSettings, globalDiscountFrom, pricingFrom, shippingFrom } from "@/lib/store-settings";
 import { publicImageUrl } from "@/lib/storage";
 import { CUSTOMER_VIEW_COOKIE, CUSTOMER_VIEW_VALUE } from "@/lib/store-viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -68,7 +68,13 @@ export async function getCartLines(input: unknown): Promise<CartData> {
   const settingsPromise = getStoreSettings();
   if (ids.length === 0) {
     const s = await settingsPromise;
-    return { lines: [], shippingCost: s.shippingCost, pricing: pricingFrom(s), globalDiscount: globalDiscountFrom(s) };
+    return {
+      lines: [],
+      shippingCost: s.shippingCost,
+      freeShippingFrom: shippingFrom(s).freeFrom,
+      pricing: pricingFrom(s),
+      globalDiscount: globalDiscountFrom(s),
+    };
   }
 
   const supabase = await createClient();
@@ -173,5 +179,11 @@ export async function getCartLines(input: unknown): Promise<CartData> {
     };
   });
 
-  return { lines, shippingCost: settings.shippingCost, pricing, globalDiscount: globalDiscountFrom(settings) };
+  return {
+    lines,
+    shippingCost: settings.shippingCost,
+    freeShippingFrom: shippingFrom(settings).freeFrom,
+    pricing,
+    globalDiscount: globalDiscountFrom(settings),
+  };
 }

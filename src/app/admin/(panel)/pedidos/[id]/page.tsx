@@ -447,7 +447,9 @@ function ItemsCard({ order }: { order: OrderDetail }) {
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{DELIVERY_LABELS[order.delivery_method]}</dt>
           <dd className="tabular-nums">
-            {order.delivery_method === "pickup" ? "Gratis" : formatARS(Number(order.shipping_cost))}
+            {order.delivery_method === "pickup" || Number(order.shipping_cost) === 0
+              ? "Gratis"
+              : formatARS(Number(order.shipping_cost))}
           </dd>
         </div>
         <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
