@@ -5,6 +5,8 @@ import {
   formatLaunchDate,
   isoToArgentinaLocal,
   isStoreOpen,
+  launchCalendarUrl,
+  launchPhase,
   secondsUntilLaunch,
 } from "./launch";
 
@@ -51,6 +53,34 @@ describe("hora de Argentina", () => {
     expect(formatLaunchDate(LAUNCH)).toMatch(/6 de diciembre/);
     expect(formatLaunchDate(LAUNCH)).toMatch(/a las 10:00$/);
     expect(formatLaunchDate("2026-12-04T13:00:00.000Z")).toMatch(/viernes/);
+  });
+});
+
+describe("etapa de la cuenta regresiva", () => {
+  it("se pone más intensa a medida que se acerca", () => {
+    expect(launchPhase(3 * 86_400_000)).toBe("days");
+    expect(launchPhase(86_400_000)).toBe("days");
+    expect(launchPhase(86_399_000)).toBe("hours");
+    expect(launchPhase(59 * 60_000)).toBe("lastHour");
+    expect(launchPhase(59_000)).toBe("lastMinute");
+    expect(launchPhase(0)).toBe("open");
+    expect(launchPhase(-5000)).toBe("open");
+  });
+});
+
+describe("agendar en Google Calendar", () => {
+  it("evento de 1 hora en UTC, con el link de la tienda", () => {
+    const url = new URL(launchCalendarUrl(LAUNCH, "https://www.homedekotrevelin.com")!);
+    expect(url.hostname).toBe("calendar.google.com");
+    expect(url.searchParams.get("dates")).toBe("20261206T130000Z/20261206T140000Z");
+    expect(url.searchParams.get("text")).toMatch(/Home Deko/);
+    expect(url.searchParams.get("location")).toBe("https://www.homedekotrevelin.com");
+  });
+
+  it("sin URL del sitio, igual sirve; una fecha rota no arma link", () => {
+    const url = new URL(launchCalendarUrl(LAUNCH, null)!);
+    expect(url.searchParams.get("location")).toBeNull();
+    expect(launchCalendarUrl("no-es-fecha", null)).toBeNull();
   });
 });
 
