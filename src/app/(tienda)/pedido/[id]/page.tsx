@@ -414,7 +414,7 @@ function OrderSummary({ order }: { order: GuestOrder }) {
         )}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{pickup ? "Retiro en el local" : "Envío a domicilio"}</dt>
-          <dd className="tabular-nums">{pickup ? "Gratis" : formatPrice(Number(order.shipping_cost))}</dd>
+          <dd className="tabular-nums">{pickup || Number(order.shipping_cost) === 0 ? "Gratis" : formatPrice(Number(order.shipping_cost))}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 border-t pt-3">
           <dt className="font-semibold">Total</dt>

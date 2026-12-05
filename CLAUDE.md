@@ -62,6 +62,8 @@ y que funcione muy bien en celular y en PC.
   por mail a integraciones@navenegocios.com. El webhook no se carga en Nave (va en cada pago, con `ORDER_LINK_SECRET`).
 - `NAVE_PREVIEW` → **opcional, solo en local** (`single,installments`): pisa los interruptores de Naranja X para ver
   el checkout sin tocar `store_settings` (en producción se ignora).
+- `FREE_SHIPPING_PREVIEW` → **opcional, solo en local** (`80000`): simula "Envío gratis desde $ 80.000" en lo que se
+  MUESTRA (carrito, checkout, textos); en local `create_order` cobra lo de la base. En producción se ignora.
 - `DISCOUNT_PREVIEW` → **opcional, solo en local** (`20,BLACK FRIDAY`): simula un descuento general en lo que se
   MUESTRA (en producción se ignora). Ver "Descuento general".
 - Plantilla sin valores: `.env.example` (sí se versiona).
@@ -667,6 +669,17 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     El negocio despacha y carga el código de seguimiento. **Transporte todavía sin definir**: no nombrar
     ninguna empresa (Correo Argentino u otra) en la tienda ni en los legales hasta que los dueños lo confirmen.
   - **Retiro en el local: gratis**, mostrando dirección y horarios.
+  - **Envío gratis desde un monto** (rama `envio-gratis`, `20261214000001_envio_gratis.sql`, Configuración → "Envío,
+    retiro y cambios", lo editan los dueños): `store_settings.free_shipping_enabled` (apagado) + `free_shipping_min`.
+    **Una sola regla en la base**: `shipping_cost_for(entrega, subtotal)` (invoker, solo `service_role`), la usan
+    `create_order` y `coupon_quote`. El monto se compara con los productos a **precio de 1 pago (contado, con ofertas),
+    ANTES del cupón** (decisión de Leo, 05/12/2026): vale igual en cuotas y un cupón no le quita el envío gratis. Un
+    cupón de envío gratis con el envío ya gratis → `sin_efecto`. La misma regla para mostrar: `src/lib/shipping.ts`
+    (`shippingCostFor`, `freeShippingProgress`, tests) + `shippingFrom()` / `freeShippingFromText()` en
+    `store-settings.ts`. Tienda: barrita "Te faltan $ X para el envío gratis" (`cart/free-shipping-bar.tsx`) en el
+    carrito y el checkout, "Envío gratis desde $ X" en la barra de beneficios, el producto, Cómo comprar, Envíos,
+    Preguntas frecuentes y Términos. Un pedido con envío $ 0 dice "Gratis" (página del pedido, panel y mails).
+    Test SQL: `supabase/tests/envio_gratis.sql` (begin…rollback; consume 7 números de pedido y 2 códigos de barras).
 - **Total del pedido, calculado SIEMPRE en el servidor** (nunca confiar en lo que mande el navegador):
   productos − cupón + envío (envío = $ 0 si es retiro). El costo de envío se lee de `store_settings` en el
   momento del pago y **se guarda en el pedido** (igual que los precios de cada ítem), así cambiarlo después en

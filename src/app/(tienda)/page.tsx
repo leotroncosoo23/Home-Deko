@@ -76,7 +76,7 @@ export default async function TiendaHomePage() {
       {/* De borde a borde de la pantalla (sin márgenes ni bordes redondeados).
           1 banner = fijo; 2 o 3 = carrusel. */}
       <HeroBanners banners={banners} />
-      <StoreBenefits pricing={pricing} />
+      <StoreBenefits pricing={pricing} freeShippingFrom={tienda.envioGratisDesde} />
 
       <div className={cn(STORE_CONTAINER, "flex flex-col gap-12 pt-8 md:gap-16 md:pt-12")}>
         <Strip id="novedades" title="Novedades" href={catalogHref("/productos", { orden: "nuevos" })} products={newArrivals} pricing={pricing} />
@@ -114,7 +114,7 @@ export default async function TiendaHomePage() {
             <h2 id="como-comprar" className="font-display text-2xl leading-tight font-semibold tracking-tight md:text-3xl">
               Cómo comprar
             </h2>
-            <HowToBuyCompact envio={tienda.envio} />
+            <HowToBuyCompact envio={tienda.envio} envioGratisDesde={tienda.envioGratisDesde} />
           </div>
         </section>
       </div>

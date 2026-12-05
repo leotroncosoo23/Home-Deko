@@ -38,6 +38,8 @@ import { CouponField } from "./coupon-field";
 import { WhatsAppIcon } from "../whatsapp-icon";
 import { ErrorText, Field } from "../form-field";
 import { getCartSnapshot } from "../cart/cart-store";
+import { FreeShippingBar } from "../cart/free-shipping-bar";
+import { shippingCostFor } from "@/lib/shipping";
 import {
   loadLastOrder,
   loadSavedCustomer,
@@ -162,6 +164,7 @@ const GENERIC_ERROR = "No pudimos iniciar el pago. Probá de nuevo en unos minut
 export function CheckoutForm({
   lines,
   shippingCost,
+  freeShippingFrom,
   pricing,
   globalDiscount,
   store,
@@ -170,6 +173,8 @@ export function CheckoutForm({
 }: {
   lines: CartLine[];
   shippingCost: number;
+  /** Envío gratis desde este monto, o null (getCartLines). */
+  freeShippingFrom: number | null;
   /** Recargo de lista y cuotas (getCartLines). */
   pricing: PricingSettings;
   /** Descuento general vigente (getCartLines), para el aviso de cupones. */
@@ -344,16 +349,20 @@ export function CheckoutForm({
   }
 
   const subtotal = lines.reduce((s, l) => s + l.unitPrice * l.qty, 0);
-  const shipping = values.delivery === "shipping" ? shippingCost : 0;
-  // Envío gratis: el descuento es el envío (solo con envío a domicilio).
-  const freeShipping = coupon?.kind === "free_shipping" && values.delivery === "shipping";
-  const discount = coupon ? (coupon.kind === "free_shipping" ? (freeShipping ? shipping : 0) : coupon.discount) : 0;
-  const singleTotal = Math.max(subtotal - discount + shipping, 0);
   // Cuotas (precio de lista + envío, sin cupón): misma cuenta que create_order (src/lib/pricing.ts).
   const listTotals = cartTotals(
     lines.map((l) => ({ price: l.unitPriceBefore ?? l.unitPrice, finalPrice: l.unitPrice, qty: l.qty })),
     pricing,
   );
+  // Envío: gratis desde un monto (productos a precio de 1 pago, antes del
+  // cupón, en centavos exactos: listTotals.contado), igual que la base.
+  const shippingSettings = { cost: shippingCost, freeFrom: freeShippingFrom };
+  const shippingIfSent = shippingCostFor("shipping", listTotals.contado, shippingSettings);
+  const shipping = values.delivery === "shipping" ? shippingIfSent : 0;
+  // Cupón de envío gratis: el descuento es el envío (solo con envío a domicilio).
+  const freeShipping = coupon?.kind === "free_shipping" && values.delivery === "shipping";
+  const discount = coupon ? (coupon.kind === "free_shipping" ? (freeShipping ? shipping : 0) : coupon.discount) : 0;
+  const singleTotal = Math.max(subtotal - discount + shipping, 0);
   const installmentsTotal = planTotal(listTotals, "installments") + shipping;
   const onInstallments = choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
   const total = onInstallments ? installmentsTotal : singleTotal;
@@ -461,9 +470,10 @@ export function CheckoutForm({
                 onSelect={() => selectDelivery("shipping")}
                 icon={<Truck aria-hidden className="size-5" />}
                 title="Envío a domicilio"
-                price={formatPrice(shippingCost)}
+                price={shippingIfSent === 0 ? "Gratis" : formatPrice(shippingIfSent)}
                 detail="A cualquier lugar del país. Te avisamos cuando lo despachemos, con el código de seguimiento."
               />
+              <FreeShippingBar itemsSubtotal={listTotals.contado} shippingCost={shippingCost} freeFrom={freeShippingFrom} />
               <DeliveryOption
                 checked={values.delivery === "pickup"}
                 onSelect={() => selectDelivery("pickup")}
@@ -673,7 +683,18 @@ export function CheckoutForm({
                     </span>
                   </span>
                 ) : values.delivery === "shipping" ? (
-                  formatPrice(shippingCost)
+                  shipping === 0 ? (
+                    // Envío gratis por el monto de la compra.
+                    <span className="flex flex-col items-end">
+                      <span className="font-medium text-brand">Gratis</span>
+                      <span className="text-xs text-muted-foreground line-through">
+                        <span className="sr-only">Antes: </span>
+                        {formatPrice(shippingCost)}
+                      </span>
+                    </span>
+                  ) : (
+                    formatPrice(shipping)
+                  )
                 ) : values.delivery === "pickup" ? (
                   "Gratis"
                 ) : (

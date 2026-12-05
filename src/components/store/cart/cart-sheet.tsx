@@ -10,10 +10,12 @@ import { productCountLabel, type CartData, type CartItem, type CartLine } from "
 import { globalDiscountCouponNotice } from "@/lib/coupons";
 import { formatPrice } from "@/lib/format";
 import { cartTotals, DEFAULT_PRICING } from "@/lib/pricing";
+import { shippingCostFor } from "@/lib/shipping";
 import { ALL_PRODUCTS_LINK, CHECKOUT_PATH, productHref } from "@/lib/store-nav";
 import { cn } from "@/lib/utils";
 import { lineDiscountTag, linePrices, PriceBlock, totalPrices } from "../price-block";
 import { getCartSnapshot, removeCartItem, replaceCart, setCartItemQty } from "./cart-store";
+import { FreeShippingBar } from "./free-shipping-bar";
 
 /**
  * Panel del carrito (desde la derecha).
@@ -129,6 +131,13 @@ export function CartSheet({
             </div>
 
             <div className="flex shrink-0 flex-col gap-3 border-t bg-background px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              {data && lines.length > 0 && (
+                <FreeShippingBar
+                  itemsSubtotal={totals.contado}
+                  shippingCost={data.shippingCost}
+                  freeFrom={data.freeShippingFrom}
+                />
+              )}
               <dl className="flex flex-col gap-1.5 text-sm">
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-base font-semibold">Total</dt>
@@ -147,10 +156,17 @@ export function CartSheet({
                   <dt>Envío</dt>
                   <dd className="text-right">
                     {data ? (
-                      <>
-                        <span className="tabular-nums">{formatPrice(data.shippingCost)}</span> a
-                        domicilio o retiro gratis
-                      </>
+                      shippingCostFor("shipping", totals.contado, {
+                        cost: data.shippingCost,
+                        freeFrom: data.freeShippingFrom,
+                      }) === 0 ? (
+                        "Gratis, a domicilio o retiro en el local"
+                      ) : (
+                        <>
+                          <span className="tabular-nums">{formatPrice(data.shippingCost)}</span> a domicilio o retiro
+                          gratis
+                        </>
+                      )
                     ) : (
                       "—"
                     )}

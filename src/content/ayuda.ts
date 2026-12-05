@@ -500,6 +500,11 @@ export const GUIAS: Record<GuiaId, Guia> = {
           "El costo del envío a domicilio es un precio fijo para todo el país. La dirección y los horarios del local se le muestran a quien elige retirar su compra (el retiro es gratis).",
       },
       {
+        titulo: "Envío gratis desde un monto",
+        texto:
+          "En \"Envío, retiro y cambios\" prendé \"Envío gratis desde un monto\" y escribí desde cuánto (por ejemplo 80.000). Si la compra llega a ese monto, el envío a domicilio no se cobra. Se cuenta sobre los productos a precio en 1 pago (con sus ofertas), antes del cupón: si alguien usa un cupón, el envío sigue siendo gratis. Vale también para quien paga en cuotas. En la tienda se ve \"Envío gratis desde $ 80.000\" en el inicio y en cada producto, y el carrito le muestra al cliente cuánto le falta con una barrita. Un cupón de envío gratis no suma nada si el envío ya es gratis. Apagado, el envío se cobra siempre como antes.",
+      },
+      {
         titulo: "Descuento general (Black Friday, aniversario…)",
         texto:
           "En Precios → \"Descuento general\" prendés un % (de 1 a 90) para TODOS los productos, solo sobre el precio en 1 pago: el precio de lista y las cuotas no cambian. Podés ponerle una etiqueta (por ejemplo BLACK FRIDAY) y fechas: empieza a las 00:00 del \"Desde\" y termina a las 23:59 del \"Hasta\", y la tienda vuelve sola a la normalidad. Sin fechas, dura hasta que lo apagues. En la tienda se ve el precio con descuento con un recuadro rojo al lado \"-20% OFF\" (o \"-20% BLACK FRIDAY\"; en las tarjetas del celular, solo \"-20%\") y, debajo, el precio anterior tachado. Si un producto ya tiene una oferta propia, se aplica la mayor de las dos: nunca se suman. Mientras dura, los cupones no se pueden usar (el carrito lo avisa), salvo que prendas \"Permitir cupones durante el descuento general\": ahí el cupón se aplica sobre el precio que ya tiene el descuento.",

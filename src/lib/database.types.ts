@@ -1279,6 +1279,8 @@ export type Database = {
           cuit: string
           dispatch_time: string
           exchange_days: number
+          free_shipping_enabled: boolean
+          free_shipping_min: number
           global_discount_enabled: boolean
           global_discount_ends_on: string | null
           global_discount_label: string
@@ -1314,6 +1316,8 @@ export type Database = {
           cuit?: string
           dispatch_time?: string
           exchange_days?: number
+          free_shipping_enabled?: boolean
+          free_shipping_min?: number
           global_discount_enabled?: boolean
           global_discount_ends_on?: string | null
           global_discount_label?: string
@@ -1348,6 +1352,8 @@ export type Database = {
           cuit?: string
           dispatch_time?: string
           exchange_days?: number
+          free_shipping_enabled?: boolean
+          free_shipping_min?: number
           global_discount_enabled?: boolean
           global_discount_ends_on?: string | null
           global_discount_label?: string
@@ -2066,6 +2072,10 @@ export type Database = {
       set_withdrawal_status: {
         Args: { p_id: string; p_note?: string; p_status: string }
         Returns: undefined
+      }
+      shipping_cost_for: {
+        Args: { p_delivery: string; p_items_subtotal: number }
+        Returns: number
       }
       track_product_view: { Args: { p_product_id: string }; Returns: undefined }
       track_visit: { Args: { p_source: string }; Returns: undefined }

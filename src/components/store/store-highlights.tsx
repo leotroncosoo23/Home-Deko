@@ -57,7 +57,15 @@ export function StoreHighlights({
  *
  * Recibe los datos de datosTienda(): lo que falta se omite (nunca "[COMPLETAR]").
  */
-export function HowToBuyCompact({ envio, className }: { envio: string | null; className?: string }) {
+export function HowToBuyCompact({
+  envio,
+  envioGratisDesde,
+  className,
+}: {
+  envio: string | null;
+  envioGratisDesde: string | null;
+  className?: string;
+}) {
   return (
     <ul className={className ?? "grid gap-6 sm:grid-cols-2"}>
       <Feature icon={Store} title="Comprá online">
@@ -72,6 +80,12 @@ export function HowToBuyCompact({ envio, className }: { envio: string | null; cl
           <>
             Te lo mandamos a todo el país (<span className="whitespace-nowrap">{envio}</span>, precio fijo) o lo
             retirás gratis en el local.
+            {envioGratisDesde && (
+              <>
+                {" "}
+                ¡Envío gratis en compras desde <span className="whitespace-nowrap">{envioGratisDesde}</span>!
+              </>
+            )}
           </>
         ) : (
           "Te lo mandamos a todo el país o lo retirás gratis en el local."

@@ -51,6 +51,11 @@ export type CartData = {
   lines: CartLine[];
   /** Costo del envío a domicilio (de Configuración). El retiro es gratis. */
   shippingCost: number;
+  /**
+   * Envío gratis desde este monto (productos a precio de 1 pago, antes del
+   * cupón), o null si no hay. Ver src/lib/shipping.ts.
+   */
+  freeShippingFrom: number | null;
   /** Recargo de lista y cuotas, para los totales. */
   pricing: PricingSettings;
   /**

@@ -31,6 +31,8 @@ function toInput(s: AdminSettings): SettingsInput {
     instagram: s.instagram,
     tiktok: s.tiktok,
     shippingCost: formatMoneyInput(s.shippingCost),
+    freeShippingEnabled: String(s.freeShippingEnabled),
+    freeShippingMin: formatMoneyInput(s.freeShippingMin),
     dispatchTime: s.dispatchTime,
     storeAddress: s.storeAddress,
     storeHours: s.storeHours,
@@ -171,6 +173,48 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
             />
           </div>
           <FieldHelp id={`${ids}-shippingCost-help`} error={errors.shippingCost}>Precio fijo, a cualquier lugar del país.</FieldHelp>
+        </div>
+        {/* Envío gratis desde un monto (src/lib/shipping.ts) */}
+        <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${ids}-freeShippingEnabled`}>Envío gratis desde un monto</Label>
+              <FieldHelp id={`${ids}-freeShippingEnabled-help`} error={errors.freeShippingEnabled}>
+                Si la compra llega al monto, el envío a domicilio no se cobra. Se cuenta sobre los productos a precio
+                en 1 pago (con ofertas), antes del cupón. El carrito le muestra al cliente cuánto le falta.
+              </FieldHelp>
+            </div>
+            <Switch
+              id={`${ids}-freeShippingEnabled`}
+              checked={values.freeShippingEnabled === "true"}
+              onCheckedChange={(checked) => set("freeShippingEnabled", String(checked === true))}
+              disabled={pending}
+              aria-describedby={`${ids}-freeShippingEnabled-help`}
+              className="mt-0.5"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5 sm:max-w-60">
+            <Label htmlFor={`${ids}-freeShippingMin`}>Envío gratis en compras desde</Label>
+            <div
+              className={cn(
+                "flex h-8 items-center overflow-hidden rounded-lg border border-input text-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/20",
+                errors.freeShippingMin && "border-destructive ring-3 ring-destructive/20",
+              )}
+            >
+              <span className="flex h-full items-center border-r bg-muted px-2.5 text-muted-foreground">$</span>
+              <input
+                {...fieldProps("freeShippingMin")}
+                disabled={pending || values.freeShippingEnabled !== "true"}
+                inputMode="decimal"
+                placeholder="80.000"
+                autoComplete="off"
+                className="h-full min-w-0 flex-1 bg-transparent px-2.5 tabular-nums outline-none disabled:opacity-50"
+              />
+            </div>
+            <FieldHelp id={`${ids}-freeShippingMin-help`} error={errors.freeShippingMin}>
+              {freeShippingExample(values)}
+            </FieldHelp>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${ids}-dispatchTime`}>Plazo de despacho</Label>
@@ -388,6 +432,15 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
       </div>
     </form>
   );
+}
+
+/** "En la tienda: «Envío gratis desde $ 80.000»." (o por qué no se va a ver). */
+function freeShippingExample(values: SettingsInput): string {
+  const min = parseMoney(values.freeShippingMin);
+  if (min === null || Number.isNaN(min) || min < 1) return "Ej.: 80.000.";
+  const cost = parseMoney(values.shippingCost);
+  if (cost === 0) return "Con el envío en $ 0, el envío ya es gratis siempre.";
+  return `En la tienda: «Envío gratis desde ${formatPrice(min)}».`;
 }
 
 /** Ayuda del recargo con un ejemplo en vivo ("Ej.: en 1 pago $ 38.000 → precio de lista $ 47.120"). */

@@ -80,6 +80,7 @@ export function CheckoutView({ store, account }: { store: StoreInfo; account: Ch
       <CheckoutForm
         lines={lines}
         shippingCost={data.shippingCost}
+        freeShippingFrom={data.freeShippingFrom}
         pricing={data.pricing}
         globalDiscount={data.globalDiscount}
         store={store}

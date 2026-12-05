@@ -18,7 +18,13 @@ import { STORE_CONTAINER } from "@/lib/store-layout";
 import { ALL_PRODUCTS_LINK, categoryHref, productHref } from "@/lib/store-nav";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { ProductViewTracker } from "@/components/store/visit-tracker";
-import { getStoreSettings, pricingFrom, whatsappLink, type StoreSettings } from "@/lib/store-settings";
+import {
+  freeShippingFromText,
+  getStoreSettings,
+  pricingFrom,
+  whatsappLink,
+  type StoreSettings,
+} from "@/lib/store-settings";
 import { getProductForViewer } from "@/lib/store-viewer";
 import { cn } from "@/lib/utils";
 
@@ -128,6 +134,7 @@ function ProductDetails({ product, settings }: { product: ProductDetail; setting
     `Hola Home Deko, quería consultar por "${product.card.name}"${url ? `: ${url}` : "."}`,
   );
   const pickup = [settings.storeAddress, settings.storeHours].filter(Boolean).join(" · ");
+  const freeFrom = freeShippingFromText(settings);
 
   return (
     <>
@@ -138,6 +145,11 @@ function ProductDetails({ product, settings }: { product: ProductDetail; setting
             <span className="font-semibold">Envío a domicilio: </span>
             <span className="tabular-nums">{formatPrice(settings.shippingCost)}</span> a todo el
             país.
+            {freeFrom && (
+              <span className="block font-medium text-brand">
+                ¡Gratis en compras desde <span className="tabular-nums">{freeFrom}</span>!
+              </span>
+            )}
           </p>
         </li>
         <li className="flex gap-3 p-4">

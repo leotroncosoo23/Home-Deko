@@ -119,7 +119,7 @@ ${esc(i.name)}${i.variant ? `<br><span style="color:${MUTED};">${esc(i.variant)}
 ${rows}
 ${total("Subtotal", formatPrice(o.subtotal))}
 ${o.discount > 0 ? total(discountLabel(o), `− ${formatPrice(o.discount)}`) : ""}
-${total(o.pickup ? "Retiro en el local" : "Envío a domicilio", o.pickup ? "Gratis" : formatPrice(o.shippingCost))}
+${total(o.pickup ? "Retiro en el local" : "Envío a domicilio", o.pickup || o.shippingCost === 0 ? "Gratis" : formatPrice(o.shippingCost))}
 ${total("Total", formatPrice(o.total), true)}
 ${total("Forma de pago", o.paymentPlan)}
 </table>`;

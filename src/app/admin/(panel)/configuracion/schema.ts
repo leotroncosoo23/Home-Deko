@@ -13,6 +13,7 @@ import { INSTALLMENT_OPTIONS, type InstallmentCount } from "@/lib/pricing";
  *   - Instagram "@homedeko.hogar" o el link     → "homedeko.hogar"
  *   - CUIT "20-12345678-6"                      → "20123456786"
  *   - Envío "20.000"                            → 20000
+ *   - Envío gratis desde "80.000"               → 80000
  *   - Impuestos "10,5"                          → 10.5
  *   - Descuento en 1 pago "15 %"                → 15
  */
@@ -22,6 +23,8 @@ export const SETTINGS_FIELDS = [
   "instagram",
   "tiktok",
   "shippingCost",
+  "freeShippingEnabled",
+  "freeShippingMin",
   "dispatchTime",
   "storeAddress",
   "storeHours",
@@ -48,6 +51,8 @@ export type SettingsField = (typeof SETTINGS_FIELDS)[number];
 export type SettingsInput = Record<SettingsField, string>;
 
 export const SHIPPING_MAX = 10_000_000;
+/** Igual que el check de la base (free_shipping_min). */
+export const FREE_SHIPPING_MAX = 100_000_000;
 export const EXCHANGE_DAYS_MAX = 365;
 /** El % de impuestos nacionales tiene que ser menor a 100 (igual que en la base). */
 export const TAX_PERCENT_MAX = 99.99;
@@ -111,6 +116,16 @@ export const settingsSchema = z.object({
     .refine((v) => v !== null, { message: "Escribí el costo del envío (puede ser 0)." })
     .refine((v) => v === null || (!Number.isNaN(v) && v >= 0 && v <= SHIPPING_MAX), {
       message: "Escribí un monto válido (ej.: 20.000).",
+    })
+    .transform((v) => v as number),
+  // Envío gratis desde un monto (src/lib/shipping.ts). El monto se guarda
+  // siempre (la base exige 1 o más): apagado, queda para la próxima vez.
+  freeShippingEnabled: z.string().transform((v) => v === "true"),
+  freeShippingMin: z
+    .string()
+    .transform((v) => parseMoney(v))
+    .refine((v) => v !== null && !Number.isNaN(v) && v >= 1 && v <= FREE_SHIPPING_MAX, {
+      message: "Escribí desde qué monto el envío es gratis (ej.: 80.000).",
     })
     .transform((v) => v as number),
   // Texto libre que se lee en la tienda y en los mails: "Despachamos tu pedido en {plazo}".

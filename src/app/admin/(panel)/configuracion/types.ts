@@ -18,6 +18,9 @@ export type AdminSettings = {
   instagram: string;
   tiktok: string;
   shippingCost: number;
+  /** Envío gratis desde un monto (Envío). */
+  freeShippingEnabled: boolean;
+  freeShippingMin: number;
   storeAddress: string;
   storeHours: string;
   exchangeDays: number;
