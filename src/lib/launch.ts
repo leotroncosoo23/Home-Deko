@@ -86,7 +86,7 @@ export function launchCalendarUrl(launchAt: string, storeUrl: string | null): st
   const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: "Apertura de la tienda online de Home Deko",
+    text: CALENDAR_TITLE,
     dates: `${fmt(start)}/${fmt(start + 60 * 60 * 1000)}`,
     details: storeUrl
       ? `Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa. Entrá en ${storeUrl}`
@@ -95,6 +95,61 @@ export function launchCalendarUrl(launchAt: string, storeUrl: string | null): st
   });
   if (storeUrl) params.set("location", storeUrl);
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
+const CALENDAR_TITLE = "Apertura de la tienda online de Home Deko";
+
+/**
+ * Archivo de calendario (.ics) con la apertura: en iPhone abre directo
+ * "Agregar al calendario" con todo cargado; en Android y en la compu, el
+ * calendario que tenga la persona. Evento de 1 hora y aviso 1 hora antes.
+ * stamp: cuándo se armó (DTSTAMP). null si la fecha no es válida.
+ */
+export function launchIcs(launchAt: string, storeUrl: string | null, stamp: Date): string | null {
+  const start = Date.parse(launchAt);
+  if (!Number.isFinite(start)) return null;
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  // Texto de iCalendar: escapar \ ; , y saltos de línea.
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const description = storeUrl
+    ? `Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa. Entrá en ${storeUrl}`
+    : "Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa.";
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Home Deko//Apertura//ES",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:apertura-${fmt(start)}@homedeko`,
+    `DTSTAMP:${fmt(stamp.getTime())}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(start + 60 * 60 * 1000)}`,
+    `SUMMARY:${esc(CALENDAR_TITLE)}`,
+    `DESCRIPTION:${esc(description)}`,
+    ...(storeUrl ? [`URL:${storeUrl}`, `LOCATION:${esc(storeUrl)}`] : []),
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${esc("En 1 hora abre la tienda online de Home Deko")}`,
+    "TRIGGER:-PT1H",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  // Las líneas largas se cortan (la norma pide 75 bytes: 60 caracteres deja
+  // margen para las tildes) y siguen en la línea de abajo con un espacio.
+  const fold = (line: string) => line.match(/.{1,60}/g)!.join("\r\n ");
+  return `${lines.map(fold).join("\r\n")}\r\n`;
+}
+
+/**
+ * LAUNCH_PREVIEW="2026-12-06T10:00" (hora de Argentina), SOLO en desarrollo:
+ * "Muy pronto" y /api/apertura usan esa fecha sin tocar la base de producción.
+ */
+export function launchPreview(): string | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return process.env.LAUNCH_PREVIEW ? argentinaLocalToIso(process.env.LAUNCH_PREVIEW) : null;
 }
 
 /** Cuánto falta, en partes (para la cuenta regresiva). */

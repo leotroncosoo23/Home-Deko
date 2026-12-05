@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, PartyPopper, Sparkles } from "lucide-react";
 import { countdownParts, launchPhase, type LaunchPhase } from "@/lib/launch";
 import { cn } from "@/lib/utils";
@@ -100,18 +100,7 @@ export function LaunchHero({
           </p>
         )}
 
-        {!open && calendarUrl && (
-          <a
-            href={calendarUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand shadow-lg shadow-black/20 transition hover:scale-[1.04] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:px-8 sm:text-base"
-          >
-            <CalendarPlus aria-hidden className="size-5" />
-            Agendalo en tu calendario
-            <span className="sr-only">(se abre en otra pestaña)</span>
-          </a>
-        )}
+        {!open && <AddToCalendar googleUrl={calendarUrl} />}
       </div>
 
       {!open && (
@@ -124,6 +113,66 @@ export function LaunchHero({
         </a>
       )}
     </section>
+  );
+}
+
+/** Archivo de calendario de la apertura (src/app/api/apertura/route.ts). */
+const ICS_URL = "/api/apertura";
+
+/** El dispositivo no cambia mientras la página está abierta: no hay nada que escuchar. */
+function subscribeNoop() {
+  return () => {};
+}
+
+/** iPhone o iPad (el iPad nuevo se presenta como Mac, pero con pantalla táctil). */
+function detectApple() {
+  const ua = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * "Agendalo", con todo cargado y a un toque de guardarlo:
+ *   - iPhone/iPad: el archivo .ics → el teléfono muestra "Agregar al calendario".
+ *   - Android y compu: Google Calendar con el evento cargado ("Guardar").
+ * Abajo, un link chico con la otra opción (Outlook, Samsung, otro calendario…).
+ * Ninguna página puede agendar sin que la persona lo confirme: esto es lo más corto.
+ */
+function AddToCalendar({ googleUrl }: { googleUrl: string | null }) {
+  // En el servidor no se sabe el dispositivo: arranca con Google y, ya en el
+  // navegador, cambia a .ics si es un iPhone.
+  const apple = useSyncExternalStore(subscribeNoop, detectApple, () => false);
+  const primaryIsIcs = apple || !googleUrl;
+
+  const primaryClass =
+    "inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand shadow-lg shadow-black/20 transition hover:scale-[1.04] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:px-8 sm:text-base";
+  const secondaryClass =
+    "rounded text-xs text-white/85 underline underline-offset-4 hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none sm:text-sm";
+
+  return (
+    <div className="flex flex-col items-center gap-3">
+      {primaryIsIcs ? (
+        <a href={ICS_URL} className={primaryClass}>
+          <CalendarPlus aria-hidden className="size-5" />
+          Agendalo en tu calendario
+        </a>
+      ) : (
+        <a href={googleUrl!} target="_blank" rel="noopener noreferrer" className={primaryClass}>
+          <CalendarPlus aria-hidden className="size-5" />
+          Agendalo en tu calendario
+          <span className="sr-only">(Google Calendar, se abre en otra pestaña)</span>
+        </a>
+      )}
+
+      {primaryIsIcs && googleUrl ? (
+        <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={secondaryClass}>
+          ¿Usás Google Calendar? Agendalo acá
+        </a>
+      ) : (
+        <a href={ICS_URL} className={secondaryClass}>
+          ¿Usás otro calendario? Descargá el evento
+        </a>
+      )}
+    </div>
   );
 }
 

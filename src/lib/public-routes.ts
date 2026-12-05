@@ -12,6 +12,8 @@
  *   - /api/getnet: lo mismo para Getnet (la seguridad es su Basic auth).
  *   - /api/nave: lo mismo para Naranja X (la seguridad es la clave secreta
  *     de cada pedido en la URL, y el estado se consulta a la API de Nave).
+ *   - /api/apertura: el archivo de calendario de la apertura (botón "Agendalo"
+ *     de "Muy pronto"): justamente se usa con la tienda cerrada.
  *
  * Las usa src/proxy.ts. Si sumás una página que tenga que verse siempre,
  * agregala acá.
@@ -24,6 +26,7 @@ export const ALWAYS_PUBLIC_PATHS = [
   "/api/mercadopago",
   "/api/getnet",
   "/api/nave",
+  "/api/apertura",
 ];
 
 /** true si la ruta (o una subruta, ej. /auth/callback) está en la lista. */

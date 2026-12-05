@@ -7,19 +7,10 @@ import { StoreHighlights } from "@/components/store/store-highlights";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { highlightMissing } from "@/components/legal/legal-document";
 import { LaunchHero } from "@/components/launch-hero";
-import { argentinaLocalToIso, formatLaunchDate, launchCalendarUrl } from "@/lib/launch";
+import { formatLaunchDate, launchCalendarUrl, launchPreview } from "@/lib/launch";
 import { siteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
 import { datosComercio, getStoreSettings, redesSociales } from "@/lib/store-settings";
-
-/**
- * LAUNCH_PREVIEW="2026-12-06T10:00" (hora de Argentina), SOLO en desarrollo:
- * muestra la gran apertura con esa fecha sin tocar la base de producción.
- */
-function launchPreview(): string | null {
-  if (process.env.NODE_ENV === "production") return null;
-  return process.env.LAUNCH_PREVIEW ? argentinaLocalToIso(process.env.LAUNCH_PREVIEW) : null;
-}
 
 const DESCRIPTION =
   "Tienda online de Home Deko: artículos del hogar, bazar y blanquería, con local en Trevelin, Chubut. Pago seguro con tarjeta, con envío a domicilio o retiro en el local.";

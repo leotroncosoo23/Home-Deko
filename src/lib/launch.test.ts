@@ -6,6 +6,7 @@ import {
   isoToArgentinaLocal,
   isStoreOpen,
   launchCalendarUrl,
+  launchIcs,
   launchPhase,
   secondsUntilLaunch,
 } from "./launch";
@@ -81,6 +82,31 @@ describe("agendar en Google Calendar", () => {
     const url = new URL(launchCalendarUrl(LAUNCH, null)!);
     expect(url.searchParams.get("location")).toBeNull();
     expect(launchCalendarUrl("no-es-fecha", null)).toBeNull();
+  });
+});
+
+describe("archivo de calendario (.ics)", () => {
+  const stamp = new Date("2026-12-04T22:00:00.000Z");
+
+  it("evento de 1 hora con aviso 1 hora antes, en UTC", () => {
+    const ics = launchIcs(LAUNCH, "https://www.homedekotrevelin.com", stamp)!;
+    const unfolded = ics.replace(/\r\n /g, "");
+    expect(ics.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+    expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
+    expect(unfolded).toContain("DTSTART:20261206T130000Z");
+    expect(unfolded).toContain("DTEND:20261206T140000Z");
+    expect(unfolded).toContain("DTSTAMP:20261204T220000Z");
+    expect(unfolded).toContain("SUMMARY:Apertura de la tienda online de Home Deko");
+    expect(unfolded).toContain("TRIGGER:-PT1H");
+    expect(unfolded).toContain("URL:https://www.homedekotrevelin.com");
+    // Las comas del texto van escapadas.
+    expect(unfolded).toContain("bazar\\, blanquería y deco");
+  });
+
+  it("ninguna línea pasa de 75 caracteres; fecha rota → null", () => {
+    const ics = launchIcs(LAUNCH, "https://www.homedekotrevelin.com", stamp)!;
+    for (const line of ics.split("\r\n")) expect(line.length).toBeLessThanOrEqual(75);
+    expect(launchIcs("no-es-fecha", null, stamp)).toBeNull();
   });
 });
 
