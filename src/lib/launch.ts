@@ -57,6 +57,46 @@ export function formatLaunchDate(iso: string): string {
   return `${day} a las ${time}`;
 }
 
+/**
+ * En qué etapa está la cuenta regresiva (cambia el título de la página
+ * "Muy pronto" para que se sienta cada vez más cerca):
+ *   days       → falta 1 día o más
+ *   hours      → menos de 24 horas
+ *   lastHour   → menos de 1 hora
+ *   lastMinute → menos de 1 minuto
+ *   open       → llegó la hora
+ */
+export type LaunchPhase = "days" | "hours" | "lastHour" | "lastMinute" | "open";
+
+export function launchPhase(ms: number): LaunchPhase {
+  if (ms <= 0) return "open";
+  if (ms < 60_000) return "lastMinute";
+  if (ms < 3_600_000) return "lastHour";
+  if (ms < 86_400_000) return "hours";
+  return "days";
+}
+
+/**
+ * Link de Google Calendar para agendar la apertura (evento de 1 hora).
+ * Las fechas van en UTC con el formato que pide Google: 20261206T130000Z.
+ */
+export function launchCalendarUrl(launchAt: string, storeUrl: string | null): string | null {
+  const start = Date.parse(launchAt);
+  if (!Number.isFinite(start)) return null;
+  const fmt = (ms: number) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: "Apertura de la tienda online de Home Deko",
+    dates: `${fmt(start)}/${fmt(start + 60 * 60 * 1000)}`,
+    details: storeUrl
+      ? `Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa. Entrá en ${storeUrl}`
+      : "Abre la tienda online de Home Deko: bazar, blanquería y deco para tu casa.",
+    ctz: AR_TZ,
+  });
+  if (storeUrl) params.set("location", storeUrl);
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
+
 /** Cuánto falta, en partes (para la cuenta regresiva). */
 export function countdownParts(ms: number): { days: number; hours: number; minutes: number; seconds: number } {
   const total = Math.max(0, Math.floor(ms / 1000));

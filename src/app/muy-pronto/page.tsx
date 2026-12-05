@@ -6,9 +6,20 @@ import { SocialLinks } from "@/components/social-links";
 import { StoreHighlights } from "@/components/store/store-highlights";
 import { WhatsAppButton } from "@/components/store/whatsapp-button";
 import { highlightMissing } from "@/components/legal/legal-document";
-import { LaunchCountdown } from "@/components/launch-countdown";
-import { formatLaunchDate } from "@/lib/launch";
+import { LaunchHero } from "@/components/launch-hero";
+import { argentinaLocalToIso, formatLaunchDate, launchCalendarUrl } from "@/lib/launch";
+import { siteUrl } from "@/lib/site-url";
+import { cn } from "@/lib/utils";
 import { datosComercio, getStoreSettings, redesSociales } from "@/lib/store-settings";
+
+/**
+ * LAUNCH_PREVIEW="2026-12-06T10:00" (hora de Argentina), SOLO en desarrollo:
+ * muestra la gran apertura con esa fecha sin tocar la base de producción.
+ */
+function launchPreview(): string | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return process.env.LAUNCH_PREVIEW ? argentinaLocalToIso(process.env.LAUNCH_PREVIEW) : null;
+}
 
 const DESCRIPTION =
   "Tienda online de Home Deko: artículos del hogar, bazar y blanquería, con local en Trevelin, Chubut. Pago seguro con tarjeta, con envío a domicilio o retiro en el local.";
@@ -41,17 +52,31 @@ export default async function ComingSoonPage() {
   // Apertura programada (tarjeta "Lanzamiento" del panel): fecha y cuenta
   // regresiva. getStoreSettings() vence justo a esa hora, y la cuenta
   // regresiva recarga la página al llegar a cero (el proxy ya muestra la tienda).
-  const launchAt = !settings.isLaunched ? settings.launchAt : null;
+  const launchAt = !settings.isLaunched ? (launchPreview() ?? settings.launchAt) : null;
 
   return (
     <div className="flex flex-1 flex-col bg-surface">
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-10 sm:py-16">
-        <header className="flex flex-col items-center gap-4 text-center">
-          <Logo variant="stacked" preload decorative className="h-auto w-40 sm:w-50" />
-          <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-[0.08em] text-brand uppercase">
-            Muy pronto
-          </span>
-          <h1 className="font-display text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+      <main
+        className={cn(
+          "mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 sm:py-16",
+          launchAt ? "py-6" : "py-10",
+        )}
+      >
+        {/* Con fecha programada, el encabezado se achica para que la cuenta
+            regresiva (LaunchHero) se vea apenas se entra, también en el celular. */}
+        <header className={cn("flex flex-col items-center text-center", launchAt ? "gap-2 sm:gap-4" : "gap-4")}>
+          <Logo variant="stacked" preload decorative className={cn("h-auto sm:w-50", launchAt ? "w-28" : "w-40")} />
+          {!launchAt && (
+            <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-[0.08em] text-brand uppercase">
+              Muy pronto
+            </span>
+          )}
+          <h1
+            className={cn(
+              "font-display leading-tight font-semibold tracking-tight sm:text-5xl",
+              launchAt ? "text-3xl" : "text-4xl",
+            )}
+          >
             Home Deko
           </h1>
           <p className="max-w-lg text-[17px] leading-7 text-muted-foreground">
@@ -61,12 +86,11 @@ export default async function ComingSoonPage() {
         </header>
 
         {launchAt && (
-          <section aria-labelledby="lanzamiento" className="surface-card flex flex-col items-center gap-4 p-5 text-center sm:p-8">
-            <h2 id="lanzamiento" className="text-lg font-semibold tracking-tight">
-              Abrimos el {formatLaunchDate(launchAt)}
-            </h2>
-            <LaunchCountdown launchAt={launchAt} reloadAtZero />
-          </section>
+          <LaunchHero
+            launchAt={launchAt}
+            dateText={formatLaunchDate(launchAt)}
+            calendarUrl={launchCalendarUrl(launchAt, siteUrl())}
+          />
         )}
 
         <section aria-labelledby="que-es" className="surface-card flex flex-col gap-5 p-5 sm:p-8">

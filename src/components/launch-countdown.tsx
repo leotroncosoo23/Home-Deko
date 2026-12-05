@@ -13,15 +13,11 @@ import { cn } from "@/lib/utils";
  * ya muestra la tienda). Unos segundos de margen por si el reloj del
  * cliente está adelantado.
  */
-export function LaunchCountdown({
-  launchAt,
-  reloadAtZero = false,
-  className,
-}: {
-  launchAt: string;
-  reloadAtZero?: boolean;
-  className?: string;
-}) {
+/**
+ * Milisegundos que faltan para launchAt (null hasta que arranca en el
+ * navegador). Con reloadAtZero recarga la página 3 s después de llegar a cero.
+ */
+export function useLaunchCountdown(launchAt: string, reloadAtZero = false): number | null {
   const target = Date.parse(launchAt);
   const [now, setNow] = useState<number | null>(null);
 
@@ -33,12 +29,27 @@ export function LaunchCountdown({
   }, []);
 
   const left = now === null ? null : target - now;
+  const reached = left !== null && left <= 0;
 
   useEffect(() => {
-    if (!reloadAtZero || left === null || left > 0) return;
+    if (!reloadAtZero || !reached) return;
     const id = window.setTimeout(() => window.location.reload(), 3000);
     return () => window.clearTimeout(id);
-  }, [reloadAtZero, left]);
+  }, [reloadAtZero, reached]);
+
+  return left;
+}
+
+export function LaunchCountdown({
+  launchAt,
+  reloadAtZero = false,
+  className,
+}: {
+  launchAt: string;
+  reloadAtZero?: boolean;
+  className?: string;
+}) {
+  const left = useLaunchCountdown(launchAt, reloadAtZero);
 
   if (left === null) return <div className={cn("h-16", className)} aria-hidden />;
   if (left <= 0) {

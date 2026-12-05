@@ -388,8 +388,13 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
 - **Abierta** = `is_launched` (a mano) **o** `launch_at` ya pasó (lanzamiento programado, rama
   `lanzamiento-programado`): `isStoreOpen()` en `src/lib/launch.ts`, la usan el proxy (en cada visita, así se abre
   sola a la hora exacta, sin cron) y `mapStoreSettings` (`isLaunched` = abierta). `getStoreSettings()` vence su caché
-  justo a la hora programada. "Muy pronto" muestra la fecha y una cuenta regresiva (`LaunchCountdown`) que recarga
-  la página al llegar a cero.
+  justo a la hora programada. "Muy pronto" muestra la **gran apertura** (`src/components/launch-hero.tsx`): bloque
+  rojo con cuenta regresiva animada, título que cambia según cuánto falta (`launchPhase()`), "Agendalo en tu
+  calendario" (`launchCalendarUrl()`, Google Calendar) y papelitos al llegar a cero; después recarga la página
+  (`useLaunchCountdown` en `launch-countdown.tsx`). Animaciones en `globals.css` (`animate-launch-*`), apagadas con
+  "reducir movimiento".
+- Para verla en local sin tocar la base: `LAUNCH_PREVIEW=2026-12-06T10:00` (hora de Argentina, solo en desarrollo)
+  y `STORE_PREVIEW_LOCAL=0` para que el proxy muestre "Muy pronto".
 - Lanzar, programar o cerrar: **solo el desarrollador**, tarjeta "Lanzamiento" en Configuración (`launch-card.tsx`:
   programar fecha y hora de Argentina, cuenta regresiva, "Mostrar la tienda ahora" con confirmación, chequeo de datos
   obligatorios y de pagos). Base: `set_store_launch(p_launched, p_launch_at)` (definer + `is_developer()`); desde
@@ -880,3 +885,21 @@ Los reportes del Inicio se calculan sobre esta tabla, así después suman las ve
 - Pruebas de punta a punta: solo datos con el prefijo "prueba-", y se borran al terminar.
 - Nunca modificar ni borrar datos que no haya creado la prueba. Nunca reiniciar `barcode_seq`.
 - Si una prueba necesita crear muchos datos o gasta códigos de barras, avisar antes.
+
+## Conexión con el cerebro y la app TuMarketing
+- Este proyecto es una **rama del cerebro de Leo**: `c:\Users\tronc\OneDrive\Desktop\clase Claude\CLAUDE.md`.
+  Sus reglas valen acá. Sobre todo: hablarle en español rioplatense, simple, y **NUNCA decir** (ni en textos
+  para el cliente, ni en commits, ni en la web) que se usó IA para programar ni que el trabajo llevó poco tiempo.
+- Home-deko es cliente de la agencia **TuMarketing**. Las tareas del proyecto viven en la app TuMarketing y se
+  usan con el conector "TuMarketing" (herramientas `ver_clientes`, `ver_hoy`, `marcar_estado`,
+  `ver_cerebro_cliente`, `guardar_en_cerebro`, `proponer_tarea`).
+- **Al empezar a trabajar:** usar `ver_cerebro_cliente` de Home-deko (lo que sabemos del cliente) y `ver_hoy`
+  para saber qué tareas hay. Nunca inventar ids: sacarlos de `ver_clientes` / `ver_hoy`.
+- **Al terminar una tarea:** marcarla como hecha en la app con `marcar_estado` y avisarle a Leo en una línea
+  ("Marqué TM-12 como hecha en la app").
+- **Commits:** si el cambio termina una tarea, escribir `cierra TM-<número>` en el mensaje (el número aparece al
+  lado de cada tarea en la app). GitHub le avisa a la app y la marca sola.
+- Si en la charla surge algo nuevo para hacer que no está en la app, **no crearlo directo**: proponerlo con
+  `proponer_tarea`, así Leo o Naty lo aprueban.
+- Si se aprende algo importante del cliente (gustos, decisiones, qué funcionó), guardarlo con `guardar_en_cerebro`.
+- El tiempo trabajado lo carga Leo con el cronómetro de la app: no hace falta registrarlo.
