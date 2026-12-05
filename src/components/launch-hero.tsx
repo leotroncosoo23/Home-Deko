@@ -1,20 +1,23 @@
 "use client";
 
-import type { CSSProperties } from "react";
-import { CalendarPlus, PartyPopper, Sparkles } from "lucide-react";
+import type { CSSProperties, ReactNode } from "react";
+import { CalendarPlus, ChevronDown, PartyPopper, Sparkles } from "lucide-react";
 import { countdownParts, launchPhase, type LaunchPhase } from "@/lib/launch";
 import { cn } from "@/lib/utils";
 import { useLaunchCountdown } from "./launch-countdown";
 
 /**
- * Gran apertura: el bloque rojo de la página "Muy pronto" cuando hay una
+ * Gran apertura: la página "Muy pronto" a PANTALLA COMPLETA cuando hay una
  * fecha programada (tarjeta "Lanzamiento" del panel).
  *
- *   - Cuenta regresiva grande; cada número que cambia entra con una animación.
+ *   - Fondo rojo con brillos que se mueven y destellos que suben.
+ *   - Logo blanco (es el <h1> "Home Deko": lo pasa la página en `logo`).
+ *   - Cuenta regresiva grande; cada número que cambia entra animado.
  *   - El título se pone más intenso a medida que se acerca (launchPhase).
  *   - "Agendalo": abre Google Calendar con el evento cargado.
  *   - Al llegar a cero: papelitos, "¡Ya abrimos!" y recarga la página (el
  *     proxy ya muestra la tienda).
+ *   - "Conocé más" baja al resto de la página.
  * Sin animaciones si el sistema pide reducir el movimiento (globals.css).
  */
 
@@ -30,11 +33,17 @@ export function LaunchHero({
   launchAt,
   dateText,
   calendarUrl,
+  logo,
+  moreHref,
 }: {
   launchAt: string;
   /** "domingo 6 de diciembre a las 10:00" (armado en el servidor). */
   dateText: string;
   calendarUrl: string | null;
+  /** El <h1> con el logo blanco. */
+  logo: ReactNode;
+  /** Ancla del resto de la página ("#que-es"). */
+  moreHref: string;
 }) {
   const left = useLaunchCountdown(launchAt, true);
   // Antes de arrancar en el navegador se muestra la etapa "days" con guiones.
@@ -44,29 +53,40 @@ export function LaunchHero({
   return (
     <section
       aria-labelledby="lanzamiento"
-      className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand via-brand to-brand-hover px-4 py-8 text-center text-white shadow-xl shadow-brand/25 sm:px-10 sm:py-12"
+      className="relative isolate flex min-h-svh flex-col overflow-hidden bg-[#a81f20] text-white"
     >
-      <Twinkles />
+      <Backdrop />
 
-      <div className="flex flex-col items-center gap-5">
-        <span className="animate-launch-glow inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold tracking-[0.12em] uppercase ring-1 ring-white/30">
-          <Sparkles aria-hidden className="size-3.5" />
+      <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-6 px-4 pt-8 pb-4 text-center sm:gap-8 sm:pt-12">
+        {logo}
+
+        <span className="animate-launch-glow inline-flex items-center gap-1.5 rounded-full bg-white/15 px-4 py-1.5 text-xs font-semibold tracking-[0.14em] uppercase ring-1 ring-white/35 backdrop-blur-sm sm:text-sm">
+          <Sparkles aria-hidden className="size-3.5 sm:size-4" />
           Gran apertura online
         </span>
 
-        <div className="flex flex-col gap-2">
-          <h2 id="lanzamiento" className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-4xl">
+        <div className="flex flex-col gap-3">
+          <h2
+            id="lanzamiento"
+            className="font-display text-4xl leading-[1.05] font-semibold tracking-tight text-balance drop-shadow-sm sm:text-6xl lg:text-7xl"
+          >
             {TITLES[phase]}
           </h2>
-          <p className="text-base text-white/90 sm:text-lg">
-            {open ? "Cargando la tienda…" : <>Abrimos el <strong className="font-semibold text-white">{dateText}</strong></>}
+          <p className="text-base text-white/90 sm:text-xl">
+            {open ? (
+              "Cargando la tienda…"
+            ) : (
+              <>
+                Abrimos el <strong className="font-semibold text-white">{dateText}</strong>
+              </>
+            )}
           </p>
         </div>
 
         {open ? (
-          <div role="status" className="flex flex-col items-center gap-2 py-2">
-            <PartyPopper aria-hidden className="size-14 sm:size-16" />
-            <p className="text-lg font-semibold">¡Bienvenidos a Home Deko online!</p>
+          <div role="status" className="flex flex-col items-center gap-3 py-4">
+            <PartyPopper aria-hidden className="size-16 sm:size-24" />
+            <p className="text-xl font-semibold sm:text-2xl">¡Bienvenidos a Home Deko online!</p>
             <Confetti />
           </div>
         ) : (
@@ -74,7 +94,7 @@ export function LaunchHero({
         )}
 
         {!open && (
-          <p className="max-w-md text-sm leading-6 text-white/90 sm:text-[15px]">
+          <p className="max-w-xl text-sm leading-6 text-white/90 sm:text-lg sm:leading-8">
             Ese día vas a poder comprar todo para tu casa desde acá: bazar, blanquería y deco, con envío a domicilio o
             retiro en el local.
           </p>
@@ -85,14 +105,24 @@ export function LaunchHero({
             href={calendarUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-brand shadow-sm transition hover:scale-[1.03] hover:bg-white/95 focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100"
+            className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand shadow-lg shadow-black/20 transition hover:scale-[1.04] focus-visible:ring-4 focus-visible:ring-white/50 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-14 sm:px-8 sm:text-base"
           >
-            <CalendarPlus aria-hidden className="size-4" />
+            <CalendarPlus aria-hidden className="size-5" />
             Agendalo en tu calendario
             <span className="sr-only">(se abre en otra pestaña)</span>
           </a>
         )}
       </div>
+
+      {!open && (
+        <a
+          href={moreHref}
+          className="mx-auto mb-5 flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-xs font-medium tracking-[0.1em] text-white/85 uppercase hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        >
+          Conocé más
+          <ChevronDown aria-hidden className="size-5 motion-safe:animate-bounce" />
+        </a>
+      )}
     </section>
   );
 }
@@ -102,15 +132,15 @@ function Countdown({ left, lastMinute }: { left: number | null; lastMinute: bool
   const units = [
     { key: "d", value: p?.days, label: p?.days === 1 ? "día" : "días" },
     { key: "h", value: p?.hours, label: p?.hours === 1 ? "hora" : "horas" },
-    { key: "m", value: p?.minutes, label: "min" },
-    { key: "s", value: p?.seconds, label: "seg" },
+    { key: "m", value: p?.minutes, label: "minutos" },
+    { key: "s", value: p?.seconds, label: "segundos" },
   ];
 
   return (
     <div
       role="timer"
       aria-label={p ? `Faltan ${p.days} días, ${p.hours} horas y ${p.minutes} minutos` : "Cuenta regresiva"}
-      className="grid w-full max-w-md grid-cols-4 gap-2 sm:gap-3"
+      className="grid w-full max-w-sm grid-cols-4 gap-2 sm:max-w-3xl sm:gap-5"
     >
       {units.map((u) => {
         const text = u.value === undefined ? "--" : String(u.value).padStart(2, "0");
@@ -119,19 +149,22 @@ function Countdown({ left, lastMinute }: { left: number | null; lastMinute: bool
           <div
             key={u.key}
             className={cn(
-              "flex flex-col items-center gap-1 overflow-hidden rounded-2xl bg-white px-1 pt-3 pb-2 text-foreground shadow-lg shadow-black/10 sm:pt-4",
-              highlight && "ring-4 ring-white/60",
+              "flex flex-col items-center gap-1 overflow-hidden rounded-2xl bg-white px-1 pt-3 pb-2 text-foreground shadow-xl shadow-black/20 sm:gap-2 sm:rounded-3xl sm:pt-6 sm:pb-4",
+              highlight && "scale-105 ring-4 ring-white/60",
             )}
           >
             {/* key = el valor: cada vez que cambia, el número entra animado. */}
             <span
               key={text}
               aria-hidden
-              className="animate-launch-digit font-display text-4xl leading-none font-semibold text-brand lining-nums tabular-nums sm:text-5xl"
+              className="animate-launch-digit font-display text-4xl leading-none font-semibold text-brand lining-nums tabular-nums sm:text-7xl lg:text-8xl"
             >
               {text}
             </span>
-            <span aria-hidden className="text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase sm:text-xs">
+            <span
+              aria-hidden
+              className="text-[10px] font-semibold tracking-[0.08em] text-muted-foreground uppercase sm:text-sm"
+            >
               {u.label}
             </span>
           </div>
@@ -141,27 +174,51 @@ function Countdown({ left, lastMinute }: { left: number | null; lastMinute: bool
   );
 }
 
-/** Destellos que titilan en el fondo rojo (decorativos). */
+/** Fondo: degradé rojo, brillos que se mueven, destellos y puntitos que suben (decorativo). */
 const SPARKS = [
-  { top: "10%", left: "8%", size: 14, delay: "0s" },
-  { top: "18%", left: "88%", size: 18, delay: "0.6s" },
-  { top: "62%", left: "5%", size: 12, delay: "1.2s" },
-  { top: "78%", left: "92%", size: 14, delay: "0.3s" },
-  { top: "40%", left: "95%", size: 10, delay: "1.7s" },
-  { top: "86%", left: "14%", size: 16, delay: "0.9s" },
-  { top: "6%", left: "55%", size: 10, delay: "2.1s" },
+  { top: "12%", left: "8%", size: 18, delay: "0s" },
+  { top: "22%", left: "90%", size: 24, delay: "0.6s" },
+  { top: "58%", left: "4%", size: 14, delay: "1.2s" },
+  { top: "74%", left: "93%", size: 20, delay: "0.3s" },
+  { top: "42%", left: "96%", size: 12, delay: "1.7s" },
+  { top: "86%", left: "12%", size: 22, delay: "0.9s" },
+  { top: "6%", left: "62%", size: 12, delay: "2.1s" },
+  { top: "36%", left: "15%", size: 10, delay: "1.4s" },
 ];
 
-function Twinkles() {
+function Backdrop() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-      <div className="absolute -top-24 -left-24 size-64 rounded-full bg-white/10 blur-3xl" />
-      <div className="absolute -right-20 -bottom-28 size-72 rounded-full bg-black/15 blur-3xl" />
+      <div className="absolute inset-0 bg-gradient-to-br from-[#d8383a] via-brand to-[#7f1516]" />
+      <div className="animate-launch-float absolute -top-40 -left-40 size-[32rem] rounded-full bg-white/15 blur-3xl" />
+      <div className="animate-launch-float absolute -right-48 -bottom-48 size-[36rem] rounded-full bg-black/25 blur-3xl [animation-delay:-6s]" />
+      <div className="animate-launch-float absolute top-1/3 left-[calc(50%-11rem)] size-[22rem] rounded-full bg-[#ff8a8a]/20 blur-3xl [animation-delay:-3s]" />
       {SPARKS.map((s, i) => (
         <Sparkles
           key={i}
-          className="animate-launch-twinkle absolute text-white/80"
-          style={{ top: s.top, left: s.left, width: s.size, height: s.size, animationDelay: s.delay }}
+          className="animate-launch-twinkle absolute text-white/85"
+          style={{
+            top: s.top,
+            left: s.left,
+            width: s.size,
+            height: s.size,
+            animationDelay: s.delay,
+          }}
+        />
+      ))}
+      {Array.from({ length: 18 }, (_, i) => (
+        <span
+          key={i}
+          className="animate-launch-rise absolute bottom-0 block rounded-full bg-white/40"
+          style={
+            {
+              left: `${(i * 41 + 7) % 100}%`,
+              width: 4 + (i % 3) * 3,
+              height: 4 + (i % 3) * 3,
+              "--delay": `${-(i * 1.3) % 12}s`,
+              "--duration": `${9 + (i % 5) * 2}s`,
+            } as CSSProperties
+          }
         />
       ))}
     </div>
@@ -174,7 +231,7 @@ const CONFETTI_COLORS = ["#C92728", "#1D1A18", "#F5C451", "#FBEEEE", "#FFFFFF", 
 function Confetti() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      {Array.from({ length: 70 }, (_, i) => {
+      {Array.from({ length: 90 }, (_, i) => {
         const style = {
           left: `${(i * 37) % 100}%`,
           width: 6 + (i % 4) * 2,

@@ -56,65 +56,75 @@ export default async function ComingSoonPage() {
 
   return (
     <div className="flex flex-1 flex-col bg-surface">
-      <main
-        className={cn(
-          "mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 sm:py-16",
-          launchAt ? "py-6" : "py-10",
-        )}
-      >
-        {/* Con fecha programada, el encabezado se achica para que la cuenta
-            regresiva (LaunchHero) se vea apenas se entra, también en el celular. */}
-        <header className={cn("flex flex-col items-center text-center", launchAt ? "gap-2 sm:gap-4" : "gap-4")}>
-          <Logo variant="stacked" preload decorative className={cn("h-auto sm:w-50", launchAt ? "w-28" : "w-40")} />
-          {!launchAt && (
-            <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-[0.08em] text-brand uppercase">
-              Muy pronto
-            </span>
-          )}
-          <h1
-            className={cn(
-              "font-display leading-tight font-semibold tracking-tight sm:text-5xl",
-              launchAt ? "text-3xl" : "text-4xl",
-            )}
-          >
-            Home Deko
-          </h1>
-          <p className="max-w-lg text-[17px] leading-7 text-muted-foreground">
-            Artículos del hogar, bazar y blanquería en Trevelin, Chubut.
-            <br className="hidden sm:block" /> Estamos preparando nuestra tienda online.
-          </p>
-        </header>
-
-        {launchAt && (
+      <main className="flex flex-1 flex-col">
+        {launchAt ? (
+          /* Con fecha programada: la gran apertura a pantalla completa. El
+             <h1> "Home Deko" es el logo blanco (el texto queda para Google
+             y los lectores de pantalla). */
           <LaunchHero
             launchAt={launchAt}
             dateText={formatLaunchDate(launchAt)}
             calendarUrl={launchCalendarUrl(launchAt, siteUrl())}
+            moreHref="#que-es"
+            logo={
+              <h1>
+                <Logo
+                  variant="stacked"
+                  tone="light"
+                  preload
+                  decorative
+                  sizes="(min-width: 640px) 256px, 176px"
+                  className="h-auto w-44 drop-shadow-lg sm:w-64"
+                />
+                <span className="sr-only">Home Deko</span>
+              </h1>
+            }
           />
-        )}
+        ) : null}
 
-        <section aria-labelledby="que-es" className="surface-card flex flex-col gap-5 p-5 sm:p-8">
-          <h2 id="que-es" className="text-lg font-semibold tracking-tight">
-            Qué vas a encontrar en este sitio
-          </h2>
-          <StoreHighlights comercio={c} upcoming />
-        </section>
+        <div
+          className={cn(
+            "mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 sm:py-16",
+            launchAt ? "py-12" : "py-10",
+          )}
+        >
+          {!launchAt && (
+            <header className="flex flex-col items-center gap-4 text-center">
+              <Logo variant="stacked" preload decorative className="h-auto w-40 sm:w-50" />
+              <span className="rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold tracking-[0.08em] text-brand uppercase">
+                Muy pronto
+              </span>
+              <h1 className="font-display text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+                Home Deko
+              </h1>
+              <p className="max-w-lg text-[17px] leading-7 text-muted-foreground">
+                Artículos del hogar, bazar y blanquería en Trevelin, Chubut.
+                <br className="hidden sm:block" /> Estamos preparando nuestra tienda online.
+              </p>
+            </header>
+          )}
 
-        {redes.length > 0 && (
-          <section aria-labelledby="redes" className="flex flex-col items-center gap-3 text-center">
-            <h2 id="redes" className="text-sm font-semibold">
-              Seguinos para enterarte del lanzamiento
+          <section aria-labelledby="que-es" className="surface-card flex scroll-mt-6 flex-col gap-5 p-5 sm:p-8">
+            <h2 id="que-es" className="text-lg font-semibold tracking-tight">
+              Qué vas a encontrar en este sitio
             </h2>
-            <SocialLinks redes={redes} className="justify-center" />
+            <StoreHighlights comercio={c} upcoming />
           </section>
-        )}
 
-        <p className="flex items-start justify-center gap-2 text-center text-sm text-muted-foreground">
-          <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
-          <span>
-            Mientras tanto, te esperamos en el local: {highlightMissing(c.direccion)}.
-          </span>
-        </p>
+          {redes.length > 0 && (
+            <section aria-labelledby="redes" className="flex flex-col items-center gap-3 text-center">
+              <h2 id="redes" className="text-sm font-semibold">
+                Seguinos para enterarte del lanzamiento
+              </h2>
+              <SocialLinks redes={redes} className="justify-center" />
+            </section>
+          )}
+
+          <p className="flex items-start justify-center gap-2 text-center text-sm text-muted-foreground">
+            <MapPin aria-hidden className="mt-0.5 size-4 shrink-0 text-brand" />
+            <span>Mientras tanto, te esperamos en el local: {highlightMissing(c.direccion)}.</span>
+          </p>
+        </div>
       </main>
 
       <SiteFooter />
