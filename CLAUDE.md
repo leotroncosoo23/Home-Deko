@@ -769,8 +769,14 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   `Idempotency-Key` por pedido y tipo: un reintento no duplica.
 - Email de los dueños = email del negocio de Configuración (`ownersEmail()`); si está vacío, el aviso no se manda
   (consola + historial) y Pedidos muestra el recordatorio. Reply-to de los mails al cliente: ese mismo email (si hay).
-- Logo por URL absoluta (`NEXT_PUBLIC_SITE_URL` + `/brand/logo-horizontal-sin-frase-negro.png`); en local no se ve
-  (el mail muestra "Home ♥ Deko" como texto alternativo).
+- **Diseño** (rama `mails-lindos`): encabezado rojo con el logo BLANCO (`/brand/logo-horizontal-sin-frase-blanco.png`
+  por URL absoluta, `emailBrandLinks()` en `order-emails.ts`; en local sin `NEXT_PUBLIC_SITE_URL` va el texto), título
+  en serif (Georgia), número de pedido en una pastilla, pasos del pedido (`steps()`), fotos de los productos
+  (`order_items.image_path`, .webp: Outlook de escritorio no las muestra y queda el recuadro), total en rojo, código de
+  seguimiento grande y un pie con la frase de la marca, la dirección y las redes. Vista previa sin mandar nada:
+  `npx tsx --conditions=react-server scripts/preview-emails.ts <carpeta>` (abre los .html en el navegador).
+- **Mail del código de ingreso** (Supabase Auth): mismo diseño en `supabase/templates/codigo-ingreso.html`. No lo usa
+  el código: se pega a mano en Supabase → Authentication → Emails → Templates ("Magic Link" y "Confirm signup").
 - Dominio: `homedekotrevelin.com` verificado en Resend (registros DNS en Vercel: MX + TXT SPF del subdominio `send`,
   TXT DKIM `resend._domainkey`, DMARC recomendado).
 

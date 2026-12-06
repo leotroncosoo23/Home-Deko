@@ -3,11 +3,18 @@ import type { Tracking } from "@/lib/carriers";
 import { firstNameOf, formatPrice } from "@/lib/format";
 
 /**
- * Plantillas de los mails de pedidos.
+ * Plantillas de los mails de pedidos y del Botón de arrepentimiento.
  *
  * HTML "a la antigua" (tablas y estilos en línea): es lo único que se ve
  * igual en Gmail, Outlook y el celular. Cada mail trae además su versión de
  * texto plano (la usan algunos programas y ayuda a no caer en spam).
+ *
+ * Diseño (rama mails-lindos): encabezado rojo con el logo blanco, título en
+ * serif, pasos del pedido, fotos de los productos, total destacado y un pie
+ * con la frase de la marca, la dirección y las redes.
+ *
+ * Para ver cómo quedan sin mandar nada:
+ *   npx tsx --conditions=react-server scripts/preview-emails.ts <carpeta>
  *
  * Para cambiar un texto, editalo acá.
  */
@@ -26,7 +33,14 @@ export type EmailOrder = {
   shipNotes: string | null;
   pickupAddress: string | null;
   pickupHours: string | null;
-  items: { name: string; variant: string | null; quantity: number; lineTotal: number }[];
+  items: {
+    name: string;
+    variant: string | null;
+    quantity: number;
+    lineTotal: number;
+    /** Foto del producto por URL absoluta (null si no tiene). */
+    imageUrl: string | null;
+  }[];
   subtotal: number;
   shippingCost: number;
   discount: number;
@@ -43,7 +57,7 @@ export type EmailOrder = {
 };
 
 export type EmailLinks = {
-  /** Logo por URL absoluta (null en local sin NEXT_PUBLIC_SITE_URL). */
+  /** Logo BLANCO por URL absoluta, va sobre el rojo (null en local sin NEXT_PUBLIC_SITE_URL). */
   logoUrl: string | null;
   siteUrl: string | null;
   /** Página del pedido para el cliente (link secreto). */
@@ -52,19 +66,28 @@ export type EmailLinks = {
   panelUrl: string | null;
   /** Chat de WhatsApp de la tienda (null si no está cargado). */
   whatsappUrl: string | null;
+  /** Perfil de Instagram (null si no está cargado). */
+  instagramUrl?: string | null;
+  /** Dirección del local, para el pie (null si no está cargada). */
+  storeAddress?: string | null;
 };
 
 export type RenderedEmail = { subject: string; html: string; text: string };
 
 // ---------------------------------------------------------------------------
-// Piezas
+// Colores y letras (los de la marca: src/app/globals.css)
 // ---------------------------------------------------------------------------
 
 const RED = "#C92728";
+const RED_SOFT = "#FCEAEA";
 const INK = "#2B2B2B";
 const MUTED = "#6B645E";
-const BORDER = "#E7E1DB";
+const LINE = "#EEE7E1";
+const CREAM = "#F6F1EC";
+const PAPER = "#FBF8F5";
 const FONT = "font-family:Helvetica,Arial,sans-serif;";
+/** Títulos: serif elegante como la tienda (Georgia está en todos lados). */
+const SERIF = "font-family:Georgia,'Times New Roman',Times,serif;";
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -72,20 +95,25 @@ const esc = (s: string) =>
 // El nombre ya llega con mayúscula inicial (order-emails.ts): esto se queda con el primero.
 const firstName = (name: string) => firstNameOf(name);
 
-function p(html: string): string {
-  return `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:24px;color:${INK};">${html}</p>`;
+// ---------------------------------------------------------------------------
+// Piezas
+// ---------------------------------------------------------------------------
+
+function p(html: string, center = false): string {
+  return `<p style="margin:0 0 14px;${FONT}font-size:15px;line-height:24px;color:${INK};${center ? "text-align:center;" : ""}">${html}</p>`;
 }
 
 function button(href: string, label: string, color = RED): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 18px;"><tr><td style="background:${color};border-radius:999px;">
-<a href="${esc(href)}" style="display:inline-block;padding:12px 24px;${FONT}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">${esc(label)}</a>
+  return `<table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:6px auto 22px;"><tr><td align="center" style="background:${color};border-radius:999px;">
+<a href="${esc(href)}" style="display:inline-block;padding:14px 32px;${FONT}font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:999px;">${esc(label)}</a>
 </td></tr></table>`;
 }
 
+/** Recuadro suave con un título chico en mayúsculas. */
 function box(title: string, inner: string): string {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 18px;border:1px solid ${BORDER};border-radius:12px;">
-<tr><td style="padding:14px 16px;">
-<p style="margin:0 0 8px;${FONT}font-size:12px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:${MUTED};">${esc(title)}</p>
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:${PAPER};border-radius:14px;">
+<tr><td style="padding:16px 18px;">
+<p style="margin:0 0 8px;${FONT}font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:${RED};">${esc(title)}</p>
 ${inner}
 </td></tr></table>`;
 }
@@ -94,89 +122,158 @@ function line(html: string, muted = false): string {
   return `<p style="margin:0 0 4px;${FONT}font-size:14px;line-height:21px;color:${muted ? MUTED : INK};">${html}</p>`;
 }
 
+/** Título de sección (serif) con una línea fina arriba. */
+function section(title: string): string {
+  return `<p style="margin:8px 0 12px;padding-top:18px;border-top:1px solid ${LINE};${SERIF}font-size:18px;color:${INK};">${esc(title)}</p>`;
+}
+
+/**
+ * Apertura del mail: el número de pedido en una pastilla, el título grande en
+ * serif y una frase debajo. Todo centrado.
+ */
+function hero(opts: { pill?: string; title: string; text?: string }): string {
+  const pill = opts.pill
+    ? `<p style="margin:0 0 14px;text-align:center;"><span style="display:inline-block;padding:6px 14px;background:${RED_SOFT};border-radius:999px;${FONT}font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:${RED};">${esc(opts.pill)}</span></p>`
+    : "";
+  return `${pill}<h1 style="margin:0 0 12px;text-align:center;${SERIF}font-size:30px;line-height:36px;font-weight:normal;color:${INK};">${esc(opts.title)}</h1>
+${opts.text ? `<p style="margin:0 auto 22px;max-width:420px;text-align:center;${FONT}font-size:15px;line-height:24px;color:${MUTED};">${opts.text}</p>` : ""}`;
+}
+
+/**
+ * Los pasos del pedido, con el actual marcado:
+ *   envío:  Pago confirmado → Preparando → En camino → Entregado
+ *   retiro: Pago confirmado → Preparando → Listo para retirar → Retirado
+ * `current` = índice del paso actual (0 a 3).
+ */
+function steps(pickup: boolean, current: number): string {
+  const labels = pickup
+    ? ["Pago confirmado", "Preparando", "Listo para retirar", "Retirado"]
+    : ["Pago confirmado", "Preparando", "En camino", "Entregado"];
+  const cells = labels
+    .map((label, i) => {
+      const done = i <= current;
+      const dot = done
+        ? `<span style="display:inline-block;width:26px;height:26px;line-height:26px;border-radius:999px;background:${RED};${FONT}font-size:13px;font-weight:bold;color:#ffffff;">${i < current ? "&#10003;" : i + 1}</span>`
+        : `<span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;border:1px solid #D9D0C8;${FONT}font-size:12px;color:#A39A92;">${i + 1}</span>`;
+      return `<td width="25%" align="center" valign="top" style="padding:0 2px;">
+${dot}
+<p style="margin:6px 0 0;${FONT}font-size:11px;line-height:14px;color:${done ? INK : "#A39A92"};${i === current ? "font-weight:bold;" : ""}">${esc(label)}</p>
+</td>`;
+    })
+    .join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>${cells}</tr></table>`;
+}
+
 /** "Cupón BIENVENIDA" (o "Descuento" si no hay código). */
 function discountLabel(o: EmailOrder): string {
   return o.couponCode ? `Cupón ${o.couponCode}` : "Descuento";
 }
 
+/** Productos con su foto y, debajo, los totales en un recuadro (total destacado en rojo). */
 function itemsTable(o: EmailOrder): string {
   const rows = o.items
-    .map(
-      (i) => `<tr>
-<td style="padding:8px 0;border-bottom:1px solid ${BORDER};${FONT}font-size:14px;line-height:20px;color:${INK};">
-${esc(i.name)}${i.variant ? `<br><span style="color:${MUTED};">${esc(i.variant)}</span>` : ""}
+    .map((i) => {
+      const photo = i.imageUrl
+        ? `<img src="${esc(i.imageUrl)}" width="64" height="64" alt="" style="display:block;width:64px;height:64px;border-radius:10px;object-fit:cover;border:0;background:${CREAM};">`
+        : `<div style="width:64px;height:64px;border-radius:10px;background:${RED_SOFT};text-align:center;line-height:64px;${FONT}font-size:22px;color:${RED};">&#9829;</div>`;
+      return `<tr>
+<td width="64" valign="top" style="padding:10px 14px 10px 0;border-bottom:1px solid ${LINE};">${photo}</td>
+<td valign="middle" style="padding:10px 8px 10px 0;border-bottom:1px solid ${LINE};${FONT}font-size:14px;line-height:20px;color:${INK};">
+${esc(i.name)}${i.variant ? `<br><span style="color:${MUTED};">${esc(i.variant)}</span>` : ""}<br><span style="color:${MUTED};">Cantidad: ${i.quantity}</span>
 </td>
-<td style="padding:8px 8px;border-bottom:1px solid ${BORDER};${FONT}font-size:14px;color:${MUTED};white-space:nowrap;" align="center">× ${i.quantity}</td>
-<td style="padding:8px 0;border-bottom:1px solid ${BORDER};${FONT}font-size:14px;color:${INK};white-space:nowrap;" align="right">${esc(formatPrice(i.lineTotal))}</td>
-</tr>`,
-    )
-    .join("");
-  const total = (label: string, value: string, bold = false) => `<tr>
-<td colspan="2" style="padding:6px 0 0;${FONT}font-size:14px;color:${bold ? INK : MUTED};${bold ? "font-weight:bold;" : ""}">${esc(label)}</td>
-<td style="padding:6px 0 0;${FONT}font-size:14px;color:${INK};white-space:nowrap;${bold ? "font-weight:bold;" : ""}" align="right">${esc(value)}</td>
+<td valign="middle" align="right" style="padding:10px 0;border-bottom:1px solid ${LINE};${FONT}font-size:14px;font-weight:bold;color:${INK};white-space:nowrap;">${esc(formatPrice(i.lineTotal))}</td>
 </tr>`;
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;">
-${rows}
-${total("Subtotal", formatPrice(o.subtotal))}
-${o.discount > 0 ? total(discountLabel(o), `− ${formatPrice(o.discount)}`) : ""}
-${total(o.pickup ? "Retiro en el local" : "Envío a domicilio", o.pickup || o.shippingCost === 0 ? "Gratis" : formatPrice(o.shippingCost))}
-${total("Total", formatPrice(o.total), true)}
-${total("Forma de pago", o.paymentPlan)}
-</table>`;
+    })
+    .join("");
+
+  const row = (label: string, value: string, accent = false) => `<tr>
+<td style="padding:4px 0;${FONT}font-size:14px;color:${MUTED};">${esc(label)}</td>
+<td align="right" style="padding:4px 0;${FONT}font-size:14px;color:${accent ? RED : INK};white-space:nowrap;${accent ? "font-weight:bold;" : ""}">${esc(value)}</td>
+</tr>`;
+  const shippingFree = o.pickup || o.shippingCost === 0;
+
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;">${rows}</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;background:${PAPER};border-radius:14px;"><tr><td style="padding:14px 18px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+${row("Subtotal", formatPrice(o.subtotal))}
+${o.discount > 0 ? row(discountLabel(o), `− ${formatPrice(o.discount)}`, true) : ""}
+${row(o.pickup ? "Retiro en el local" : "Envío a domicilio", shippingFree ? "Gratis" : formatPrice(o.shippingCost), shippingFree)}
+<tr><td colspan="2" style="padding:8px 0 0;border-top:1px solid ${LINE};font-size:0;line-height:0;">&nbsp;</td></tr>
+<tr>
+<td style="${SERIF}font-size:18px;color:${INK};">Total</td>
+<td align="right" style="${FONT}font-size:22px;font-weight:bold;color:${RED};white-space:nowrap;">${esc(formatPrice(o.total))}</td>
+</tr>
+<tr><td colspan="2" align="right" style="padding:2px 0 0;${FONT}font-size:13px;color:${MUTED};">${esc(o.paymentPlan)}</td></tr>
+</table>
+</td></tr></table>`;
 }
 
 function deliveryBox(o: EmailOrder): string {
   if (o.pickup) {
     return box(
       "Retiro en el local",
-      (o.pickupAddress ? line(esc(o.pickupAddress)) : "") + (o.pickupHours ? line(esc(o.pickupHours), true) : ""),
+      (o.pickupAddress ? line(`<strong>${esc(o.pickupAddress)}</strong>`) : "") +
+        (o.pickupHours ? line(esc(o.pickupHours), true) : ""),
     );
   }
   return box(
     "Envío a domicilio",
-    line(esc(o.shipTo ?? "")) +
+    line(`<strong>${esc(o.shipTo ?? "")}</strong>`) +
       (o.shipApartment ? line(`Piso / Depto: ${esc(o.shipApartment)}`) : "") +
       (o.shipNotes ? line(`Indicaciones: ${esc(o.shipNotes)}`, true) : "") +
       line(`A nombre de ${esc(o.customerName)}`, true),
   );
 }
 
+/** El código de seguimiento grande, para copiarlo fácil. */
 function trackingBox(t: Tracking): string {
-  return box(
-    "Seguimiento",
-    line(`Empresa: <strong>${esc(t.carrierLabel)}</strong>`) +
-      line(`Código: <strong style="font-size:16px;letter-spacing:.04em;">${esc(t.code)}</strong>`) +
-      (t.url && !t.urlHasCode ? line("En la página de seguimiento, pegá este código.", true) : ""),
-  );
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:2px dashed #E8B9B9;border-radius:14px;"><tr><td align="center" style="padding:18px;">
+<p style="margin:0 0 6px;${FONT}font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:${RED};">Código de seguimiento · ${esc(t.carrierLabel)}</p>
+<p style="margin:0;${FONT}font-size:24px;font-weight:bold;letter-spacing:.08em;color:${INK};">${esc(t.code)}</p>
+${t.url && !t.urlHasCode ? `<p style="margin:8px 0 0;${FONT}font-size:13px;color:${MUTED};">En la página de seguimiento, pegá este código.</p>` : ""}
+</td></tr></table>`;
 }
 
-/** Marco común: logo, contenido y pie. */
+/** Recuadro de contacto del final ("¿Dudas?…"). */
+function contactBox(links: EmailLinks): string {
+  const text = links.whatsappUrl
+    ? `¿Tenés alguna duda? Respondé este mail o <a href="${esc(links.whatsappUrl)}" style="color:${RED};font-weight:bold;">escribinos por WhatsApp</a>: te contestamos enseguida.`
+    : "¿Tenés alguna duda? Respondé este mail y te contestamos enseguida.";
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 6px;background:${RED_SOFT};border-radius:14px;"><tr><td align="center" style="padding:16px 18px;${FONT}font-size:14px;line-height:22px;color:${INK};">${text}</td></tr></table>`;
+}
+
+/** Marco común: encabezado rojo con el logo, contenido y pie. */
 function layout(links: EmailLinks, preheader: string, body: string): string {
   const logo = links.logoUrl
-    ? `<img src="${esc(links.logoUrl)}" width="200" height="36" alt="Home Deko" style="display:block;border:0;height:auto;max-width:200px;">`
-    : `<span style="${FONT}font-size:24px;font-weight:bold;color:${INK};">Home <span style="color:${RED};">&#9829;</span> Deko</span>`;
+    ? `<img src="${esc(links.logoUrl)}" width="190" alt="Home Deko" style="display:block;margin:0 auto;border:0;width:190px;max-width:190px;height:auto;">`
+    : `<span style="${SERIF}font-size:30px;color:#ffffff;">Home <span style="color:#ffffff;">&#9829;</span> Deko</span>`;
+  const linkStyle = `color:${MUTED};text-decoration:underline;`;
   const footerLinks = [
-    links.siteUrl ? `<a href="${esc(links.siteUrl)}" style="color:${MUTED};">homedekotrevelin.com</a>` : "",
-    links.whatsappUrl ? `<a href="${esc(links.whatsappUrl)}" style="color:${MUTED};">WhatsApp</a>` : "",
+    links.siteUrl ? `<a href="${esc(links.siteUrl)}" style="${linkStyle}">Tienda online</a>` : "",
+    links.instagramUrl ? `<a href="${esc(links.instagramUrl)}" style="${linkStyle}">Instagram</a>` : "",
+    links.whatsappUrl ? `<a href="${esc(links.whatsappUrl)}" style="${linkStyle}">WhatsApp</a>` : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" &nbsp;·&nbsp; ");
   return `<!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Home Deko</title></head>
-<body style="margin:0;padding:0;background:#F4F1EE;">
-<div style="display:none;max-height:0;overflow:hidden;">${esc(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F4F1EE;"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;">
-<tr><td style="padding:28px 28px 8px;border-top:4px solid ${RED};border-radius:16px 16px 0 0;">${logo}</td></tr>
-<tr><td style="padding:16px 28px 12px;">${body}</td></tr>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Home Deko</title></head>
+<body style="margin:0;padding:0;background:${CREAM};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(preheader)}${"&#8199;&#65279;&#847; ".repeat(40)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${CREAM};"><tr><td align="center" style="padding:28px 12px 32px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;background:#ffffff;border-radius:20px;">
+<tr><td align="center" style="background:${RED};padding:30px 24px 26px;border-radius:20px 20px 0 0;">
+${logo}
+<p style="margin:12px 0 0;${FONT}font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#F6D3D3;">Artículos del hogar</p>
+</td></tr>
+<tr><td style="padding:34px 30px 26px;">${body}</td></tr>
 </table>
-<p style="margin:16px 0 0;${FONT}font-size:12px;line-height:18px;color:${MUTED};">Home Deko — Artículos del hogar${footerLinks ? `<br>${footerLinks}` : ""}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;"><tr><td align="center" style="padding:22px 20px 0;">
+<p style="margin:0 0 8px;${SERIF}font-size:16px;font-style:italic;color:${INK};">Tu casa, tu refugio, con diseño y calidez.</p>
+${links.storeAddress ? `<p style="margin:0 0 8px;${FONT}font-size:12px;line-height:18px;color:${MUTED};">Home Deko · ${esc(links.storeAddress)}</p>` : `<p style="margin:0 0 8px;${FONT}font-size:12px;color:${MUTED};">Home Deko · Trevelin, Chubut</p>`}
+${footerLinks ? `<p style="margin:0;${FONT}font-size:12px;line-height:18px;color:${MUTED};">${footerLinks}</p>` : ""}
+</td></tr></table>
 </td></tr></table>
 </body></html>`;
-}
-
-function heading(text: string): string {
-  return `<h1 style="margin:0 0 14px;${FONT}font-size:22px;line-height:28px;color:${INK};">${esc(text)}</h1>`;
 }
 
 function textItems(o: EmailOrder): string {
@@ -200,11 +297,6 @@ function textDelivery(o: EmailOrder): string {
         .join("\n");
 }
 
-const contactLine = (links: EmailLinks) =>
-  links.whatsappUrl
-    ? `¿Dudas? Respondé este mail o <a href="${esc(links.whatsappUrl)}" style="color:${RED};">escribinos por WhatsApp</a>.`
-    : "¿Dudas? Respondé este mail y te contestamos.";
-
 // ---------------------------------------------------------------------------
 // Al CLIENTE
 // ---------------------------------------------------------------------------
@@ -222,13 +314,13 @@ export function paymentConfirmedEmail(o: EmailOrder, links: EmailLinks): Rendere
   const html = layout(
     links,
     intro,
-    heading(`¡Gracias, ${firstName(o.customerName)}!`) +
-      p(`Tu pedido <strong>#${o.number}</strong> está confirmado.`) +
-      p(esc(intro)) +
+    hero({ pill: `Pedido #${o.number}`, title: `¡Gracias, ${firstName(o.customerName)}!`, text: esc(intro) }) +
+      (o.stockIssue ? "" : steps(o.pickup, 0)) +
       (links.orderUrl ? button(links.orderUrl, "Ver mi pedido") : "") +
+      section("Tu compra") +
       itemsTable(o) +
       deliveryBox(o) +
-      p(contactLine(links)),
+      contactBox(links),
   );
   const text = [
     `¡Gracias, ${firstName(o.customerName)}!`,
@@ -249,13 +341,19 @@ export function shippedEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
   const html = layout(
     links,
     t ? `Lo enviamos por ${t.carrierLabel}. Código: ${t.code}` : "Tu pedido ya está en camino.",
-    heading("¡Tu pedido ya está en camino!") +
-      p(`Hola ${esc(firstName(o.customerName))}, despachamos tu pedido <strong>#${o.number}</strong>.`) +
+    hero({
+      pill: `Pedido #${o.number}`,
+      title: "¡Ya está en camino!",
+      text: `Hola ${esc(firstName(o.customerName))}, despachamos tu pedido. Muy pronto lo vas a tener en tu casa.`,
+    }) +
+      steps(false, 2) +
       (t ? trackingBox(t) : "") +
-      (t?.url ? button(t.url, "Seguir mi envío") : "") +
+      (t?.url ? button(t.url, "Seguir mi envío") : links.orderUrl ? button(links.orderUrl, "Ver mi pedido") : "") +
       deliveryBox(o) +
-      (links.orderUrl ? p(`También podés ver el estado en <a href="${esc(links.orderUrl)}" style="color:${RED};">tu pedido</a>.`) : "") +
-      p(contactLine(links)),
+      (links.orderUrl && t?.url
+        ? p(`También podés ver el estado en <a href="${esc(links.orderUrl)}" style="color:${RED};">tu pedido</a>.`, true)
+        : "") +
+      contactBox(links),
   );
   const text = [
     `Hola ${firstName(o.customerName)}, despachamos tu pedido #${o.number}.`,
@@ -273,12 +371,16 @@ export function readyForPickupEmail(o: EmailOrder, links: EmailLinks): RenderedE
   const html = layout(
     links,
     "Ya podés pasar a buscarlo por el local.",
-    heading("¡Tu pedido está listo!") +
-      p(`Hola ${esc(firstName(o.customerName))}, ya podés pasar a retirar tu pedido <strong>#${o.number}</strong>.`) +
+    hero({
+      pill: `Pedido #${o.number}`,
+      title: "¡Tu pedido está listo!",
+      text: `Hola ${esc(firstName(o.customerName))}, ya podés pasar a retirarlo por el local. Te esperamos.`,
+    }) +
+      steps(true, 2) +
       deliveryBox(o) +
-      p("Al retirarlo, decinos tu nombre o el número de pedido.") +
+      p("Al retirarlo, decinos tu nombre o el número de pedido.", true) +
       (links.orderUrl ? button(links.orderUrl, "Ver mi pedido") : "") +
-      p(contactLine(links)),
+      contactBox(links),
   );
   const text = [
     `Hola ${firstName(o.customerName)}, ya podés pasar a retirar tu pedido #${o.number}.`,
@@ -298,22 +400,30 @@ export function readyForPickupEmail(o: EmailOrder, links: EmailLinks): RenderedE
 export function newOrderOwnersEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
   const subject = `${o.stockIssue ? "⚠ Pagado sin stock — " : ""}Pedido nuevo #${o.number} · ${formatPrice(o.total)}`;
   const warning = o.stockIssue
-    ? p(
-        `<strong style="color:${RED};">Pagado sin stock:</strong> cuando llegó el pago ya no alcanzaba el stock. Entrá al pedido para resolverlo.`,
+    ? box(
+        "Atención",
+        line(
+          `<strong style="color:${RED};">Pagado sin stock:</strong> cuando llegó el pago ya no alcanzaba el stock. Entrá al pedido para resolverlo.`,
+        ),
       )
     : "";
   const html = layout(
     links,
     `${o.customerName} · ${o.pickup ? "Retiro en el local" : "Envío a domicilio"} · ${formatPrice(o.total)}`,
-    heading(`Pedido nuevo #${o.number}`) +
+    hero({
+      pill: `Pedido #${o.number}`,
+      title: "¡Entró un pedido nuevo!",
+      text: `${esc(o.customerName)} compró por <strong style="color:${INK};">${esc(formatPrice(o.total))}</strong> · ${o.pickup ? "retira en el local" : "envío a domicilio"}.`,
+    }) +
       warning +
+      (links.panelUrl ? button(links.panelUrl, "Ver en el panel", INK) : "") +
       box(
         "Cliente",
         line(`<strong>${esc(o.customerName)}</strong>`) + line(esc(o.customerEmail), true) + line(esc(o.customerPhone), true),
       ) +
+      section("Productos") +
       itemsTable(o) +
-      deliveryBox(o) +
-      (links.panelUrl ? button(links.panelUrl, "Ver en el panel", INK) : ""),
+      deliveryBox(o),
   );
   const text = [
     `Pedido nuevo #${o.number}`,
@@ -349,23 +459,24 @@ export type EmailWithdrawal = {
 
 export function withdrawalReceivedEmail(w: EmailWithdrawal, links: EmailLinks): RenderedEmail {
   const subject = `Recibimos tu solicitud de arrepentimiento · ${w.code}`;
-  const details =
-    line(`Código: <strong style="font-size:16px;letter-spacing:.04em;">${esc(w.code)}</strong>`) +
-    line(`Recibida: ${esc(w.receivedAt)}`, true) +
-    (w.orderNumber ? line(`Pedido: #${w.orderNumber}`, true) : "");
+  const code = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border:2px dashed #E8B9B9;border-radius:14px;"><tr><td align="center" style="padding:18px;">
+<p style="margin:0 0 6px;${FONT}font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:${RED};">Tu código de solicitud</p>
+<p style="margin:0 0 6px;${FONT}font-size:24px;font-weight:bold;letter-spacing:.08em;color:${INK};">${esc(w.code)}</p>
+<p style="margin:0;${FONT}font-size:13px;color:${MUTED};">Recibida: ${esc(w.receivedAt)}${w.orderNumber ? ` · Pedido #${w.orderNumber}` : ""}</p>
+</td></tr></table>`;
   const html = layout(
     links,
     `Tu código de solicitud es ${w.code}.`,
-    heading("Recibimos tu solicitud") +
-      p(
-        `Hola ${esc(firstName(w.fullName))}, registramos tu solicitud para arrepentirte de una compra. Guardá este código: identifica tu pedido de arrepentimiento.`,
-      ) +
-      box("Tu solicitud", details) +
+    hero({
+      title: "Recibimos tu solicitud",
+      text: `Hola ${esc(firstName(w.fullName))}, registramos tu solicitud para arrepentirte de una compra. Guardá este código: identifica tu pedido de arrepentimiento.`,
+    }) +
+      code +
       p(
         "En breve te escribimos para coordinar la devolución del producto. No tenés que pagar nada: los gastos de devolución corren por nuestra cuenta y te reintegramos el total pagado por el mismo medio de pago.",
       ) +
       p("El producto tiene que volver en el mismo estado en que lo recibiste.") +
-      p(contactLine(links)),
+      contactBox(links),
   );
   const text = [
     `Hola ${firstName(w.fullName)}, registramos tu solicitud para arrepentirte de una compra.`,
@@ -386,14 +497,14 @@ export function withdrawalOwnersEmail(w: EmailWithdrawal, links: EmailLinks): Re
   const html = layout(
     links,
     `${w.fullName} pidió arrepentirse de una compra.`,
-    heading("Nueva solicitud de arrepentimiento") +
-      p(
-        "Un cliente usó el Botón de arrepentimiento. Ya recibió su código por mail; ahora hay que contactarlo para coordinar la devolución.",
-      ) +
+    hero({
+      pill: w.code,
+      title: "Nueva solicitud de arrepentimiento",
+      text: "Un cliente usó el Botón de arrepentimiento. Ya recibió su código por mail; ahora hay que contactarlo para coordinar la devolución.",
+    }) +
       box(
         "Solicitud",
-        line(`Código: <strong>${esc(w.code)}</strong>`) +
-          line(`<strong>${esc(w.fullName)}</strong>`) +
+        line(`<strong>${esc(w.fullName)}</strong>`) +
           line(esc(w.email), true) +
           order +
           (w.reason ? line(`Motivo: ${esc(w.reason)}`, true) : "") +
@@ -420,8 +531,7 @@ export function reviewOwnersEmail(o: EmailOrder, links: EmailLinks): RenderedEma
   const html = layout(
     links,
     reason,
-    heading(`Pedido #${o.number} para revisar`) +
-      p(esc(reason)) +
+    hero({ pill: `Pedido #${o.number}`, title: "Hay un pedido para revisar", text: esc(reason) }) +
       box("Cliente", line(`<strong>${esc(o.customerName)}</strong>`) + line(esc(o.customerEmail), true)) +
       (links.panelUrl ? button(links.panelUrl, "Ver en el panel", INK) : ""),
   );
