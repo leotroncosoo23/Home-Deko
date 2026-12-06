@@ -4,6 +4,7 @@ import { titleCase } from "@/lib/format";
 import { siteUrl } from "@/lib/site-url";
 import { getStoreSettings, ownersEmail, whatsappLink } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { emailBrandLinks } from "./order-emails";
 import { sendEmail } from "./send";
 import {
   withdrawalOwnersEmail,
@@ -51,8 +52,7 @@ export async function sendWithdrawalEmails(withdrawalId: string): Promise<void> 
 
     const base = siteUrl();
     const links: EmailLinks = {
-      logoUrl: base ? `${base}/brand/logo-horizontal-sin-frase-negro.png` : null,
-      siteUrl: base,
+      ...emailBrandLinks(settings),
       orderUrl: null,
       panelUrl: base ? `${base}/admin/arrepentimientos/${row.id}` : null,
       whatsappUrl: whatsappLink(settings, `Hola Home Deko, te escribo por mi solicitud de arrepentimiento ${row.code}.`),

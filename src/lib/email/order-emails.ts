@@ -4,7 +4,8 @@ import { formatPrice, titleCase } from "@/lib/format";
 import { installmentValue } from "@/lib/pricing";
 import { customerOrderUrl } from "@/lib/order-token";
 import { siteUrl } from "@/lib/site-url";
-import { getStoreSettings, ownersEmail, whatsappLink } from "@/lib/store-settings";
+import { getStoreSettings, ownersEmail, whatsappLink, type StoreSettings } from "@/lib/store-settings";
+import { publicImageUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail, type EmailMessage } from "./send";
 import {
@@ -46,7 +47,7 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
         .maybeSingle(),
       supabase
         .from("order_items")
-        .select("product_name, variant_label, quantity, line_total")
+        .select("product_name, variant_label, quantity, line_total, image_path")
         .eq("order_id", orderId)
         .order("product_name"),
       getStoreSettings(),
@@ -77,6 +78,8 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
         variant: i.variant_label,
         quantity: i.quantity,
         lineTotal: Number(i.line_total),
+        // La foto guardada al comprar (si después la cambian, el mail no cambia).
+        imageUrl: i.image_path ? publicImageUrl(i.image_path) : null,
       })),
       subtotal: Number(row.subtotal),
       shippingCost: Number(row.shipping_cost),
@@ -95,8 +98,7 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
 
     const base = siteUrl();
     const links: EmailLinks = {
-      logoUrl: base ? `${base}/brand/logo-horizontal-sin-frase-negro.png` : null,
-      siteUrl: base,
+      ...emailBrandLinks(settings),
       orderUrl: customerOrderUrl(order.id),
       panelUrl: base ? `${base}/admin/pedidos/${order.id}` : null,
       whatsappUrl: whatsappLink(settings, `Hola Home Deko, te escribo por mi pedido #${order.number}.`),
@@ -159,6 +161,23 @@ async function deliver(orderId: string, label: string, message: EmailMessage): P
       result.skipped ? `${label}: no se envió porque falta configurar el servicio de mails.` : `${label}: no se pudo enviar.`,
     );
   }
+}
+
+/**
+ * Lo de la marca que va en todos los mails: logo BLANCO (sobre el encabezado
+ * rojo), la web, Instagram y la dirección del local para el pie.
+ * (También lo usan los mails de arrepentimiento.)
+ */
+export function emailBrandLinks(
+  settings: StoreSettings,
+): Pick<EmailLinks, "logoUrl" | "siteUrl" | "instagramUrl" | "storeAddress"> {
+  const base = siteUrl();
+  return {
+    logoUrl: base ? `${base}/brand/logo-horizontal-sin-frase-blanco.png` : null,
+    siteUrl: base,
+    instagramUrl: settings.instagram ? `https://www.instagram.com/${settings.instagram}/` : null,
+    storeAddress: settings.storeAddress.trim() || null,
+  };
 }
 
 /** Anota el mail en la línea de tiempo del pedido (si falla, solo consola). */

@@ -1,0 +1,44 @@
+<!--
+  Plantilla del mail con el CÓDIGO DE INGRESO (Mi cuenta → "Ingresá con tu email").
+  NO la usa el código: se pega a mano en Supabase → Authentication → Emails →
+  Templates, en "Magic Link" y en "Confirm signup" (las dos iguales).
+  Asunto: Tu código para entrar a Home Deko: {{ .Token }}
+  Mismo diseño que los mails de pedidos (src/lib/email/templates.ts).
+-->
+<div style="margin:0;padding:28px 12px 32px;background:#F6F1EC;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:20px;">
+    <tr>
+      <td align="center" style="background:#C92728;padding:30px 24px 26px;border-radius:20px 20px 0 0;">
+        <img src="https://www.homedekotrevelin.com/brand/logo-horizontal-sin-frase-blanco.png" width="190" alt="Home Deko" style="display:block;margin:0 auto;border:0;width:190px;max-width:190px;height:auto;">
+        <p style="margin:12px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#F6D3D3;">Artículos del hogar</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:34px 30px 30px;">
+        <h1 style="margin:0 0 12px;text-align:center;font-family:Georgia,'Times New Roman',Times,serif;font-size:30px;line-height:36px;font-weight:normal;color:#2B2B2B;">Tu código para entrar</h1>
+        <p style="margin:0 auto 22px;max-width:420px;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#6B645E;">¡Hola! Escribí este código en la página donde lo pediste para entrar a tu cuenta de Home Deko.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border:2px dashed #E8B9B9;border-radius:14px;">
+          <tr>
+            <td align="center" style="padding:22px;">
+              <p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:36px;font-weight:bold;letter-spacing:10px;color:#C92728;">{{ .Token }}</p>
+              <p style="margin:8px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#6B645E;">Vence en 10 minutos</p>
+            </td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF8F5;border-radius:14px;">
+          <tr>
+            <td align="center" style="padding:16px 18px;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6B645E;">Si no lo pediste vos, ignorá este mail: nadie puede entrar a tu cuenta sin este código.</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto;">
+    <tr>
+      <td align="center" style="padding:22px 20px 0;">
+        <p style="margin:0 0 8px;font-family:Georgia,'Times New Roman',Times,serif;font-size:16px;font-style:italic;color:#2B2B2B;">Tu casa, tu refugio, con diseño y calidez.</p>
+        <p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#6B645E;">Home Deko · Av. San Martín 677, Trevelin, Chubut · <a href="https://www.homedekotrevelin.com" style="color:#6B645E;">homedekotrevelin.com</a></p>
+      </td>
+    </tr>
+  </table>
+</div>
