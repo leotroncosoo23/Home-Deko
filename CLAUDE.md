@@ -775,8 +775,10 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   (`order_items.image_path`, .webp: Outlook de escritorio no las muestra y queda el recuadro), total en rojo, código de
   seguimiento grande y un pie con la frase de la marca, la dirección y las redes. Vista previa sin mandar nada:
   `npx tsx --conditions=react-server scripts/preview-emails.ts <carpeta>` (abre los .html en el navegador).
-- **Mail del código de ingreso** (Supabase Auth): mismo diseño en `supabase/templates/codigo-ingreso.html`. No lo usa
-  el código: se pega a mano en Supabase → Authentication → Emails → Templates ("Magic Link" y "Confirm signup").
+- **Mails del código de ingreso** (Supabase Auth), mismo diseño, en `supabase/templates/`. No los usa el código: se
+  pegan a mano en Supabase → Authentication → Emails → Templates. Primera vez (cuenta nueva) → "Confirm signup" =
+  `codigo-bienvenida.html` (asunto "Te damos la bienvenida a Home Deko · Tu código: {{ .Token }}"); las siguientes →
+  "Magic Link" = `codigo-ingreso.html` (asunto "Tu código para entrar a Home Deko: {{ .Token }}").
 - Dominio: `homedekotrevelin.com` verificado en Resend (registros DNS en Vercel: MX + TXT SPF del subdominio `send`,
   TXT DKIM `resend._domainkey`, DMARC recomendado).
 

@@ -1,0 +1,61 @@
+<!--
+  Plantilla del mail con el código la PRIMERA VEZ que alguien entra a Mi cuenta
+  (la cuenta se crea con ese código). NO la usa el código: se pega a mano en
+  Supabase → Authentication → Emails → Templates → "Confirm signup".
+  Asunto: Te damos la bienvenida a Home Deko · Tu código: {{ .Token }}
+  Las veces siguientes Supabase usa "Magic Link": codigo-ingreso.html.
+  Mismo diseño que los mails de pedidos (src/lib/email/templates.ts).
+-->
+<div style="margin:0;padding:28px 12px 32px;background:#F6F1EC;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto;background:#ffffff;border-radius:20px;">
+    <tr>
+      <td align="center" style="background:#C92728;padding:30px 24px 26px;border-radius:20px 20px 0 0;">
+        <img src="https://www.homedekotrevelin.com/brand/logo-horizontal-sin-frase-blanco.png" width="190" alt="Home Deko" style="display:block;margin:0 auto;border:0;width:190px;max-width:190px;height:auto;">
+        <p style="margin:12px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:#F6D3D3;">Artículos del hogar</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:34px 30px 30px;">
+        <p style="margin:0 0 14px;text-align:center;"><span style="display:inline-block;padding:6px 14px;background:#FCEAEA;border-radius:999px;font-family:Helvetica,Arial,sans-serif;font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:#C92728;">Tu cuenta nueva</span></p>
+        <h1 style="margin:0 0 12px;text-align:center;font-family:Georgia,'Times New Roman',Times,serif;font-size:30px;line-height:36px;font-weight:normal;color:#2B2B2B;">¡Te damos la bienvenida!</h1>
+        <p style="margin:0 auto 22px;max-width:420px;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:24px;color:#6B645E;">Ya casi está. Escribí este código en la página donde lo pediste para crear tu cuenta de Home Deko.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border:2px dashed #E8B9B9;border-radius:14px;">
+          <tr>
+            <td align="center" style="padding:22px;">
+              <p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:36px;font-weight:bold;letter-spacing:10px;color:#C92728;">{{ .Token }}</p>
+              <p style="margin:8px 0 0;font-family:Helvetica,Arial,sans-serif;font-size:13px;color:#6B645E;">Vence en 10 minutos</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:0 0 12px;padding-top:18px;border-top:1px solid #EEE7E1;font-family:Georgia,'Times New Roman',Times,serif;font-size:18px;color:#2B2B2B;">Con tu cuenta vas a poder</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;">
+          <tr>
+            <td width="34" valign="top" style="padding:6px 0;"><span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;background:#C92728;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;">&#10003;</span></td>
+            <td style="padding:6px 0;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#2B2B2B;"><strong>Seguir tus pedidos</strong><br><span style="color:#6B645E;">Ves en qué paso está cada uno y el código de envío.</span></td>
+          </tr>
+          <tr>
+            <td width="34" valign="top" style="padding:6px 0;"><span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;background:#C92728;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;">&#10003;</span></td>
+            <td style="padding:6px 0;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#2B2B2B;"><strong>Comprar más rápido</strong><br><span style="color:#6B645E;">Guardamos tus datos y tu dirección para la próxima.</span></td>
+          </tr>
+          <tr>
+            <td width="34" valign="top" style="padding:6px 0;"><span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;background:#C92728;text-align:center;font-family:Helvetica,Arial,sans-serif;font-size:13px;font-weight:bold;color:#ffffff;">&#10003;</span></td>
+            <td style="padding:6px 0;font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:21px;color:#2B2B2B;"><strong>Sin contraseñas</strong><br><span style="color:#6B645E;">Cada vez que quieras entrar, te mandamos un código nuevo.</span></td>
+          </tr>
+        </table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF8F5;border-radius:14px;">
+          <tr>
+            <td align="center" style="padding:16px 18px;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#6B645E;">Si no lo pediste vos, ignorá este mail: sin este código no se crea ninguna cuenta.</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin:0 auto;">
+    <tr>
+      <td align="center" style="padding:22px 20px 0;">
+        <p style="margin:0 0 8px;font-family:Georgia,'Times New Roman',Times,serif;font-size:16px;font-style:italic;color:#2B2B2B;">Tu casa, tu refugio, con diseño y calidez.</p>
+        <p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#6B645E;">Home Deko · Av. San Martín 677, Trevelin, Chubut · <a href="https://www.homedekotrevelin.com" style="color:#6B645E;">homedekotrevelin.com</a></p>
+      </td>
+    </tr>
+  </table>
+</div>

@@ -1,8 +1,9 @@
 <!--
-  Plantilla del mail con el CÓDIGO DE INGRESO (Mi cuenta → "Ingresá con tu email").
-  NO la usa el código: se pega a mano en Supabase → Authentication → Emails →
-  Templates, en "Magic Link" y en "Confirm signup" (las dos iguales).
+  Plantilla del mail con el CÓDIGO DE INGRESO para quien YA tiene cuenta
+  (Mi cuenta → "Ingresá con tu email"). NO la usa el código: se pega a mano en
+  Supabase → Authentication → Emails → Templates → "Magic Link".
   Asunto: Tu código para entrar a Home Deko: {{ .Token }}
+  La primera vez (cuenta nueva) Supabase usa "Confirm signup": codigo-bienvenida.html.
   Mismo diseño que los mails de pedidos (src/lib/email/templates.ts).
 -->
 <div style="margin:0;padding:28px 12px 32px;background:#F6F1EC;">
