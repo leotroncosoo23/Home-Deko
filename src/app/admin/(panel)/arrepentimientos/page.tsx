@@ -79,7 +79,7 @@ async function WithdrawalsSection({ tab }: { tab: WithdrawalTab }) {
 
 function Tabs({ active, counts }: { active: WithdrawalTab; counts: WithdrawalCounts }) {
   return (
-    <nav aria-label="Filtrar por estado" className="-mx-1 overflow-x-auto px-1 pb-1">
+    <nav aria-label="Filtrar por estado" className="scrollbar-none -mx-1 overflow-x-auto px-1 pb-1">
       <ul className="flex gap-2">
         {(Object.keys(TABS) as WithdrawalTab[]).map((tab) => {
           const isActive = tab === active;
