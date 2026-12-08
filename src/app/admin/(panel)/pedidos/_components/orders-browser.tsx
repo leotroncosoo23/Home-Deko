@@ -86,7 +86,7 @@ export function OrdersBrowser({ params, list, counts }: { params: ListParams; li
   return (
     <div className="flex flex-col gap-4">
       {/* ----- Pestañas ----- */}
-      <nav aria-label="Estados de los pedidos" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Estados de los pedidos" className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
           {params.estado === "atencion" && (
             <li>

@@ -17,7 +17,7 @@ import { LinkPending } from "./link-pending";
 export function PeriodPicker({ period, today }: { period: Period; today: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <nav aria-label="Período" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Período" className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex w-max gap-1.5 sm:w-auto sm:flex-wrap">
           {(Object.keys(PERIODS) as PeriodKey[]).map((key) => {
             const active = key === period.key;
