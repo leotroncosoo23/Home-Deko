@@ -161,6 +161,10 @@ function translateError(error: { code: string; message: string }): SaveProductRe
           fieldErrors: { slug: "Ya existe un producto con ese slug." },
         };
       }
+      if (error.message.includes("products_pkey")) {
+        // Un formulario "nuevo" que ya se había guardado (por ej., uno viejo que quedó abierto).
+        return { ok: false, error: "Este producto ya está guardado. Recargá la página para cargar uno nuevo." };
+      }
       if (error.message.includes("product_variants_sku_key")) {
         return { ok: false, error: "Uno de los SKU ya lo usa otro producto. Cambialo y volvé a guardar." };
       }
