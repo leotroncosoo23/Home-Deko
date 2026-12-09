@@ -91,6 +91,23 @@ export function ProductForm({
     });
   };
 
+  /**
+   * Deja el formulario vacío, como recién abierto.
+   *
+   * Ojo: con cacheComponents, Next.js NO desmonta la página al irse: la deja
+   * escondida (React <Activity>) y, al volver a "Nuevo producto", muestra el
+   * mismo formulario con lo que tenía. Si no lo vaciamos después de crear un
+   * producto, al volver aparecían los datos del anterior (con SU id), y al
+   * guardar la base lo rechazaba por id repetido ("No se pudo guardar").
+   */
+  function resetForm(keep?: Parameters<typeof emptyValues>[0]) {
+    const fresh = emptyValues(keep);
+    setValues(fresh);
+    setErrors({});
+    setSavedSnapshot(snapshot(fresh));
+    setFormKey((k) => k + 1);
+  }
+
   /** Lleva la pantalla al primer campo con error. */
   function focusFirstError() {
     requestAnimationFrame(() => {
@@ -147,10 +164,7 @@ export function ProductForm({
           });
           if (values.isNew) {
             // Formulario limpio, conservando categoría y estado.
-            const fresh = emptyValues({ categoryId: values.categoryId, status: values.status });
-            setValues(fresh);
-            setSavedSnapshot(snapshot(fresh));
-            setFormKey((k) => k + 1);
+            resetForm({ categoryId: values.categoryId, status: values.status });
             window.scrollTo({ top: 0, behavior: "smooth" });
           } else {
             allowLeave();
@@ -159,7 +173,12 @@ export function ProductForm({
         } else if (values.isNew) {
           toast.success("Producto creado");
           allowLeave();
-          router.push(`/admin/productos/${result.id}`);
+          // Navegar y vaciar en la misma transición: el formulario queda
+          // escondido ya vacío (ver resetForm) y no se ve el "parpadeo".
+          startTransition(() => {
+            router.push(`/admin/productos/${result.id}`);
+            resetForm();
+          });
         } else {
           // La página se vuelve a cargar sola con los datos nuevos (refresh).
           toast.success("Cambios guardados");
