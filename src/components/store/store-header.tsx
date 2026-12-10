@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { StoreLogo } from "./seasonal/store-logo";
 import { cn } from "@/lib/utils";
 import { getCategoryTree } from "@/lib/store-data";
 import { STORE_CONTAINER } from "@/lib/store-layout";
@@ -52,7 +52,7 @@ export async function StoreHeader() {
           />
           <MobileSearch />
         </div>
-        <HomeLink className="h-7 sm:h-8" />
+        <HomeLink className="h-7 sm:h-8" themedClassName="h-10 sm:h-11" />
         <div className="flex items-center justify-self-end">
           <Suspense fallback={<AccountLinkFallback variant="icon" />}>
             <AccountLink variant="icon" />
@@ -64,7 +64,7 @@ export async function StoreHeader() {
       {/* ---------- Escritorio ---------- */}
       <div className="hidden lg:block">
         <div className={cn(STORE_CONTAINER, "grid h-20 grid-cols-[1fr_minmax(0,32rem)_1fr] items-center gap-8")}>
-          <HomeLink className="h-11" align="start" />
+          <HomeLink className="h-11" themedClassName="h-16" align="start" />
           <SearchForm />
           <div className="flex items-center gap-1 justify-self-end">
             <Suspense fallback={<AccountLinkFallback variant="text" />}>
@@ -82,14 +82,23 @@ export async function StoreHeader() {
 }
 
 /** Logo que lleva al inicio (versión sin la frase: se lee bien a este tamaño). */
-function HomeLink({ className, align = "center" }: { className: string; align?: "start" | "center" }) {
+function HomeLink({
+  className,
+  themedClassName,
+  align = "center",
+}: {
+  className: string;
+  /** Alto del logo de una fecha especial (más alto: lleva adornos). */
+  themedClassName: string;
+  align?: "start" | "center";
+}) {
   return (
     <Link
       href="/"
       aria-label="Home Deko — Ir al inicio"
       className={`${align === "start" ? "justify-self-start" : "justify-self-center"} rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/20`}
     >
-      <Logo variant="wordmark" preload decorative className={`${className} w-auto`} />
+      <StoreLogo preload decorative className={`${className} w-auto`} themedClassName={`${themedClassName} w-auto`} />
     </Link>
   );
 }

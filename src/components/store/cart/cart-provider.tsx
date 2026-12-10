@@ -2,6 +2,7 @@
 
 import { createContext, use, useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CartItem } from "@/lib/cart";
+import { isSeasonalThemeKey, themeInfo } from "@/lib/seasonal-themes";
 import { CartSheet } from "./cart-sheet";
 import { CartToast, type ToastData } from "./cart-toast";
 import { addCartItem, getCartServerSnapshot, getCartSnapshot, subscribeCart } from "./cart-store";
@@ -70,7 +71,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const added = after - before;
 
     // added = 0: ya tenía en el carrito todas las unidades que hay.
-    const title = added > 0 ? "Agregado al carrito" : "Ya está en tu carrito";
+    const title = added > 0 ? `Agregado al carrito${seasonalEmoji()}` : "Ya está en tu carrito";
     const spoken =
       added > 0
         ? `Agregaste ${input.name} al carrito.`
@@ -122,4 +123,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       </div>
     </CartContext>
   );
+}
+
+/**
+ * En una fecha especial, el aviso lleva su emoji ("Agregado al carrito 🎄").
+ * El carrito está por fuera del contexto de la fecha (StoreFrame), así que se
+ * lee del marco de la tienda (data-tema de SeasonalThemeFrame).
+ */
+function seasonalEmoji(): string {
+  const key = document.querySelector("[data-tema-frame]")?.getAttribute("data-tema");
+  return isSeasonalThemeKey(key) ? ` ${themeInfo(key).emoji}` : "";
 }

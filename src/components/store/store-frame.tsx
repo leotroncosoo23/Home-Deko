@@ -2,7 +2,10 @@ import { Suspense } from "react";
 import { AdminBar } from "@/app/(tienda)/_components/admin-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { AnnouncementBar } from "./announcement-bar";
+import { getSeasonalThemes } from "@/lib/store-data";
 import { CartProvider } from "./cart/cart-provider";
+import { SeasonalThemeFrame } from "./seasonal/theme-context";
+import { ThemeFooter } from "./seasonal/theme-footer";
 import { StoreHeader } from "./store-header";
 import { WhatsAppButton } from "./whatsapp-button";
 
@@ -10,8 +13,9 @@ import { WhatsAppButton } from "./whatsapp-button";
  * Marco completo de la tienda:
  *
  *   [barra de admin]   ← solo con sesión de admin (lee la sesión: <Suspense>)
- *   [anuncio]          ← mensaje de Configuración (vacío = no aparece)
  *   [encabezado]       ← logo, menú, buscador y carrito (estático)
+ *   [franja]           ← anuncios en rojo o, en una fecha especial, la franja
+ *                        de la fecha con los anuncios intercalados
  *   [página]
  *   [pie]              ← redes, información y datos del comercio (estático)
  *   [WhatsApp]         ← botón flotante
@@ -20,20 +24,30 @@ import { WhatsAppButton } from "./whatsapp-button";
  *
  * CartProvider envuelve todo: el ícono del encabezado, las tarjetas y la
  * página de producto comparten el mismo carrito (y un solo panel y aviso).
+ *
+ * FECHAS ESPECIALES (Navidad, Black Friday…): SeasonalThemeFrame es el <div>
+ * de todo el marco, con data-tema="…" (el CSS decora WhatsApp, carrito y
+ * tarjetas) y el contexto que leen el logo, la franja y el festejo. El
+ * contenido va en data-tema-content: las páginas con data-tema-page (inicio
+ * y catálogo) se ponen de noche en los temas oscuros.
  */
-export function StoreFrame({ children }: { children: React.ReactNode }) {
+export async function StoreFrame({ children }: { children: React.ReactNode }) {
+  const themes = await getSeasonalThemes();
   return (
     <CartProvider>
-      <div className="flex flex-1 flex-col bg-background">
+      <SeasonalThemeFrame themes={themes} className="flex flex-1 flex-col bg-background">
         <Suspense fallback={null}>
           <AdminBar />
         </Suspense>
-        <AnnouncementBar />
         <StoreHeader />
-        <div className="flex flex-1 flex-col">{children}</div>
+        <AnnouncementBar />
+        <div data-tema-content className="flex flex-1 flex-col">
+          {children}
+        </div>
+        <ThemeFooter />
         <SiteFooter />
         <WhatsAppButton />
-      </div>
+      </SeasonalThemeFrame>
     </CartProvider>
   );
 }

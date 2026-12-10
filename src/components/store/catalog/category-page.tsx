@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SeasonalTheme } from "@/components/store/seasonal/seasonal-theme";
 import { parseCatalogParams } from "@/lib/catalog-params";
 import { getCategoryTree, getVisibleCategories, type StoreCategory } from "@/lib/store-data";
 import { categoryHref } from "@/lib/store-nav";
@@ -58,22 +59,26 @@ export async function CategoryPageView({
   if (sub) crumbs.push({ label: sub.name, href: categoryHref(main.slug, sub.slug) });
 
   return (
-    <main className={CATALOG_MAIN}>
-      <header className="flex flex-col gap-4">
-        <div className={CATALOG_HEADER}>
-          <Breadcrumbs items={crumbs} />
-          <h1 className={CATALOG_TITLE}>{current.name}</h1>
-          {current.description && (
-            <p className="max-w-2xl text-[15px] leading-6 text-muted-foreground">{current.description}</p>
-          )}
-        </div>
-        <CategoryChips main={main} subs={subs} activeSlug={sub?.slug ?? null} />
-      </header>
-      {/* Lee la URL (filtros) y la sesión (borradores para admins) */}
-      <Suspense fallback={<CatalogSkeleton />}>
-        <CategoryProducts category={current} searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <>
+      <SeasonalTheme variant="catalog" />
+      {/* data-tema-page: en una fecha especial, decora las tarjetas (globals.css). */}
+      <main data-tema-page className={CATALOG_MAIN}>
+        <header className="flex flex-col gap-4">
+          <div className={CATALOG_HEADER}>
+            <Breadcrumbs items={crumbs} />
+            <h1 className={CATALOG_TITLE}>{current.name}</h1>
+            {current.description && (
+              <p className="max-w-2xl text-[15px] leading-6 text-muted-foreground">{current.description}</p>
+            )}
+          </div>
+          <CategoryChips main={main} subs={subs} activeSlug={sub?.slug ?? null} />
+        </header>
+        {/* Lee la URL (filtros) y la sesión (borradores para admins) */}
+        <Suspense fallback={<CatalogSkeleton />}>
+          <CategoryProducts category={current} searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </>
   );
 }
 

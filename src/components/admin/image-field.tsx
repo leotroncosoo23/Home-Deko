@@ -29,6 +29,7 @@ export function ImageField({
   maxSize,
   hint = "JPG, PNG o WebP. Se optimiza automáticamente.",
   previewClassName = "size-20",
+  previewFit = "cover",
 }: {
   /** Imagen que ya tiene guardada la categoría (al editar). */
   currentUrl: string | null;
@@ -42,6 +43,8 @@ export function ImageField({
   hint?: string;
   /** Forma y tamaño de la miniatura (ej.: "h-20 w-44" para una imagen apaisada). */
   previewClassName?: string;
+  /** "contain" = la miniatura muestra la imagen entera (logos). */
+  previewFit?: "cover" | "contain";
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
@@ -114,7 +117,7 @@ export function ImageField({
               alt="Vista previa de la imagen"
               fill
               sizes="180px"
-              className="object-cover"
+              className={previewFit === "contain" ? "object-contain p-1" : "object-cover"}
               // Las vistas previas "blob:" no pasan por el optimizador.
               unoptimized={shownUrl.startsWith("blob:")}
             />

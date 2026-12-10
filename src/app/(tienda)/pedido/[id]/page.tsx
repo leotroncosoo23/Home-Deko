@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Check, CheckCircle2, Clock, ExternalLink, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { AutoRefresh, ClearCartOnApproved, CopyCode } from "@/components/store/checkout/order-client";
 import { trackingFor, type Tracking } from "@/lib/carriers";
+import { PurchaseCelebration } from "@/components/store/seasonal/purchase-celebration";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { formatPrice, titleCase } from "@/lib/format";
 import { publicImageUrl } from "@/lib/storage";
@@ -199,7 +200,13 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[i
 
   return (
     <div className="flex w-full max-w-xl flex-col gap-6">
-      {order.payment_status === "approved" && <ClearCartOnApproved orderId={order.id} createdAt={order.created_at} />}
+      {order.payment_status === "approved" && (
+        <>
+          <ClearCartOnApproved orderId={order.id} createdAt={order.created_at} />
+          {/* En una fecha especial, festeja la compra unos segundos. */}
+          <PurchaseCelebration orderId={order.id} createdAt={order.created_at} />
+        </>
+      )}
 
       <div className="flex flex-col items-center gap-4 text-center" role="status">
         <span

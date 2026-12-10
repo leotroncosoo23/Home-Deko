@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, LayoutGrid, Menu, Undo2 } from "lucide-react";
 import { cn } from "cn";
-import { Logo } from "@/components/brand/logo";
+import { StoreLogo } from "./seasonal/store-logo";
 import { SocialLinks } from "@/components/social-links";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { StoreCategoryNode } from "@/lib/store-data";
@@ -45,7 +45,7 @@ export function StoreMenu({
       <SheetContent side="left" className="w-[85%] gap-0 overflow-y-auto p-0 sm:max-w-sm">
         <div className="flex h-16 shrink-0 items-center border-b px-5">
           <SheetTitle className="sr-only">Menú</SheetTitle>
-          <Logo variant="wordmark" className="h-8 w-auto" />
+          <StoreLogo className="h-8 w-auto" themedClassName="h-11 w-auto" />
         </div>
 
         <nav aria-label="Menú de la tienda" className="flex flex-col gap-6 px-3 py-5">

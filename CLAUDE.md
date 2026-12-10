@@ -242,7 +242,7 @@ Tipografías:
   igual por `requireAdmin()`, y por debajo está el RLS.
 - **Desarrollador**: `admin_emails.is_developer` marca a Leo (`troncosoleooficial@gmail.com`). Es admin con
   todo y además usa las **secciones reservadas**. Función `is_developer()` en la base.
-- **Secciones reservadas** (hoy solo **Apariencia de la tienda** = barra de anuncios + Banner, solo para el
+- **Secciones reservadas** (hoy solo **Apariencia de la tienda** = barra de anuncios + Banner + Fechas especiales, solo para el
   desarrollador; los dueños le escriben a Leo para cambiarlos):
   - Quién la usa lo decide UNA función de la base: `can_manage_appearance()` (RLS de `banners` y
     `store_announcements` + la app vía `getPanelAccess()` en `src/lib/auth.ts`).
@@ -299,7 +299,7 @@ Menú agrupado por tarea. Cada sección se suma al menú recién cuando está im
   Arrepentimientos (paso 9, contador de solicitudes nuevas)
 - CATÁLOGO: Productos, Categorías
 - INVENTARIO: Stock (contador de stock bajo), Etiquetas
-- TIENDA ONLINE: Apariencia de la tienda (`/admin/apariencia`: barra de anuncios y Banner) — **solo desarrollador**
+- TIENDA ONLINE: Apariencia de la tienda (`/admin/apariencia`: barra de anuncios, Banner y Fechas especiales) — **solo desarrollador**
   (ver "Usuarios y roles")
 - Abajo: Ayuda, Configuración y "Ver tienda"
 
@@ -432,17 +432,18 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
 - **Banner principal** como plantilla de marca editable desde el panel (Apariencia de la tienda, hoy solo el desarrollador): título, texto, botón con link,
   foto de producto, fondo (rojo o blanco) y fechas de inicio y fin (se activa y se apaga solo).
   Opción de subir una imagen completa diseñada aparte (PC 1920 × 800, celular 1080 × 1350 opcional).
-- **Carrusel (implementado)**: hasta **3 banners** (`banners.position` 1..3, única `deferrable initially deferred`;
-  migración `20261204000001_banner_carrusel.sql`). La posición la pone SIEMPRE la base (trigger
-  `banners_assign_position`: siguiente lugar; con 3 → `HD409` con el texto para mostrar); al borrar, los demás se
+- **Carrusel (implementado)**: hasta **5 banners** por lista (`banners.position` 1..5, única por `theme_key` con
+  `nulls not distinct`, `deferrable initially deferred`; migraciones `20261204000001_banner_carrusel.sql` y
+  `20261216000001_fechas_especiales_banners_logo.sql`). La posición la pone SIEMPRE la base (trigger
+  `banners_assign_position`: siguiente lugar de SU lista; con 5 → `HD409` con el texto para mostrar); al borrar, los demás se
   corren (trigger por sentencia); subir/bajar con `move_banner(id, -1|1)` (definer, `can_manage_appearance()`
   primero, solo `authenticated`). Las tres toman el mismo `pg_advisory_xact_lock`.
   - Tienda: `getActiveBanners()` (vigentes por `position`) → `HeroBanners`: 0 = el de Home Deko, 1 = fijo como
-    siempre, 2–3 = `HeroCarousel` (`src/components/store/hero-carousel.tsx`, CSS scroll-snap sin librerías): pasa
+    siempre, 2–5 = `HeroCarousel` (`src/components/store/hero-carousel.tsx`, CSS scroll-snap sin librerías): pasa
     cada 6 s, flechas en PC, swipe, puntitos, botón de pausa; se pausa con mouse, toque y foco de teclado; con
     `prefers-reduced-motion` no pasa solo. Alto fijo por CSS (12:5 en PC; 4:5 en celular salvo que ninguna
     diapositiva tenga formato de celular). Solo la 1ª imagen con prioridad. Las que no se ven son `inert`.
-  - Panel: lista en el orden del carrusel con ↑ ↓; "Nuevo banner" desaparece con 3.
+  - Panel: lista en el orden del carrusel con ↑ ↓; "Nuevo banner" desaparece con 5.
 - **Orden del inicio (rama `home-ventas`)**: banner → barra de beneficios → Novedades → Categorías → Ofertas → Más
   vendidos → "Estamos en Trevelin" + "Cómo comprar" corto → pie. Componentes en `src/components/store/home/`.
   - Tiras (`ProductStrip`, la misma `ProductCard` del catálogo): celular = fila que se desliza (2 y un pedacito),
@@ -465,6 +466,53 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   - Barra de beneficios: con "Cuotas sin interés" prendido (Configuración → Precios) muestra "N cuotas sin
     interés" en lugar de "Pago seguro con tarjeta"; apagado, queda como siempre.
 - Menú hamburguesa con categorías (acordeón con subcategorías) e información (envíos, cómo comprar, contacto…).
+- **Fechas especiales** (rama `fechas-especiales`, `20261215000001_fechas_especiales.sql` +
+  `20261216000001_fechas_especiales_banners_logo.sql`): temas de temporada en la tienda. Los maneja solo el
+  desarrollador (tarjeta en Apariencia; `can_manage_appearance()`).
+  - 14 temas DISEÑADOS en el código (`src/lib/seasonal-themes.ts`: catálogo, fechas sugeridas por año —tercer domingo,
+    Pascua, CACE—, estado, tema vigente, vencimiento de la caché, cuenta regresiva de la promo; tests en
+    `seasonal-themes.test.ts`). Para sumar un tema: su key en `SEASONAL_THEME_KEYS` + catálogo, estilo de la franja
+    (`theme-strip.tsx`), partículas (`theme-motion.tsx`), banderines si van (`theme-hanging.tsx`), pie
+    (`theme-footer.tsx`) y su calcomanía/marco en `globals.css`.
+  - Base: `seasonal_themes` (una fila por key: `is_enabled`, `starts_on`/`ends_on` días de Argentina, `message` ≤ 80,
+    `logo_path` en `temas/` del bucket; sin fila = apagado). Todos leen; nadie escribe directo: `save_seasonal_theme()`
+    (definer, `can_manage_appearance()` primero; `HD422` sin fechas; `HD409` si se pisa con otro tema prendido, la key
+    en DETAIL). `banners.theme_key`: null = de siempre; una key = banner de esa fecha (sin fechas propias, check
+    `banners_theme_no_dates`; no cambia de lista: trigger `banners_keep_theme`). Orden y máximo por lista.
+  - Datos: `getSeasonalThemes()` (store-data, `STORE_THEMES_TAG`: el vigente + mensaje/fin/logo de cada uno, para la
+    vista previa; vence a la medianoche en que un tema empieza o termina; si la lectura falla → sin tema) y
+    `getThemeBanners(key)` (`STORE_BANNERS_TAG`). El inicio usa los banners de la fecha si tiene alguno activo; si no,
+    los de siempre.
+  - Marco: `StoreFrame` envuelve la tienda en `SeasonalThemeFrame` (`theme-context.tsx`): `<div data-tema-frame
+    data-tema data-tema-dark>` + contexto (`useSeasonalTheme()`). El contenido va en
+    `[data-tema-content]`; las páginas decoradas marcan su `<main data-tema-page>`: inicio (`SeasonalTheme
+    variant="home"`) y catálogo, categorías y búsqueda (`variant="catalog"`: menos partículas, sin guirnalda ni Papá
+    Noel). `SeasonalTheme`: guirnalda o banderines (inicio), `<canvas>` de partículas con
+    `next/dynamic` y el DESFILE de la fecha (`theme-parade.tsx`, SVG propios: Papá Noel en trineo, corazón con alas,
+    conejo, globo aerostático, mariposas, avioncitos de papel o avioneta con cartel), que cruza justo debajo del
+    encabezado y de la franja (posición calculada en el navegador). Inicio, catálogo y festejo de la compra.
+  - **Una sola franja** debajo del menú, en toda la tienda (`StoreStrip`, desde `AnnouncementBar` en `StoreFrame`):
+    sin fecha, la barra roja de anuncios; con fecha, `ThemeStrip` (cinta que corre con el estilo de la fecha y los
+    anuncios intercalados: "BLACK FRIDAY ✦ ENVÍOS A TODO EL PAÍS ✦ …"; Año Nuevo: "Se acerca 2027 · faltan N días";
+    Hot Sale/Cyber/Black Friday: "Termina en 1 d 04:12:33" quieto a la izquierda; con "reducir movimiento", el
+    mensaje de la fecha fijo). Mismo alto en los dos casos (44–48 px).
+  - En toda la tienda: logo de la fecha (`StoreLogo` en encabezado, menú y pie; fuera del marco, el de siempre),
+    adorno sobre el pie (`ThemeFooter`), calcomanía en el botón de WhatsApp (`data-whatsapp-float`) y en el carrito
+    (`data-cart-target`; en Navidad, gorro de Papá Noel), emoji en "Agregado al carrito 🎄" (lee `data-tema` del
+    marco: el carrito está fuera del contexto) y festejo en `/pedido/[id]` al aprobarse el pago (`PurchaseCelebration`:
+    pedido de < 3 h, una vez por pestaña, ~7 s).
+  - CSS en `globals.css` ("FECHAS ESPECIALES"): tarjetas = `::before`/`::after` de `[data-card-image]` dentro de
+    `[data-tema-page]` (los recuadros de descuento van con `z-[3]`). Temas oscuros: variables SOLO en
+    `[data-tema-content]:has([data-tema-page])` (encabezado y pie quedan como siempre); el banner conserva sus colores
+    (`data-tema-keep`); en las tarjetas el rojo pasa a `#ff5a5b` con texto oscuro encima (contraste AA).
+  - Accesibilidad: nada se mueve con `prefers-reduced-motion`; la franja se frena con el mouse o el foco del teclado.
+    **Sin botón de pausa** (decisión de Leo, 10/12/2026).
+  - Panel: cada fecha ("Editar") tiene prendido/fechas/mensaje, "Logo de la fecha" (`ImageField`, `temas/<uuid>`; al
+    cambiarlo se borra el viejo) y "Banners de esta fecha" (la misma `BannerList`; "Nuevo banner para esta fecha" →
+    `/admin/apariencia/banner/nuevo?fecha=navidad`).
+  - Ver un tema: `/?tema=navidad` (cualquier visitante, solo decoración en esa pestaña, con sus banners; cartel "Vista
+    previa · Salir"; `?tema=no` la quita) o `THEME_PREVIEW=navidad` en `.env.local`. Textos de la tienda sin marcas
+    de la CACE ("Semana Hot", "Semana Cyber").
 
 ### Catálogo y producto
 - Catálogo por categorías, con buscador, filtros y orden. Cada color o medida con su propio stock.
@@ -882,7 +930,7 @@ Los reportes del Inicio se calculan sobre esta tabla, así después suman las ve
   ventas por medio de pago, precio de lista y de contado (descuento por efectivo), empleados con permisos
   limitados (sin ver ingresos ni costos) y reportes del local.
 - **App Home Deko**: PWA instalable, escáner con la cámara del celular, notificaciones.
-- **Fechas especiales**: calendario de fechas comerciales, avisos en el Inicio, campañas con tema visual,
+- **Fechas especiales**: calendario de fechas comerciales, avisos en el Inicio, campañas con tema visual (el tema visual del inicio ya está hecho: ver "Fechas especiales"),
   descuentos y resumen de ventas. (Ojo: "Hot Sale" y "Cyber Monday" son marcas de la CACE.)
 - Facturación electrónica con ARCA. Envío calculado (Correo Argentino). Carrito abandonado.
   Conteo de inventario. Control de stock activable. Catálogo en Instagram y Google. Reseñas.

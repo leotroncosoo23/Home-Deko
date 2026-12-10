@@ -2,6 +2,7 @@ import "server-only";
 import { requireAppearanceAccess } from "@/lib/auth";
 import { toBannerView } from "@/lib/banners";
 import { exclusiveEndToArgentinaDay, isoToArgentinaDay } from "@/lib/dates";
+import { SEASONAL_THEME_KEYS, type SeasonalThemeSetting } from "@/lib/seasonal-themes";
 import { createClient } from "@/lib/supabase/server";
 import { IMAGE_LINK_LABEL } from "./schema";
 import type { AdminBanner, BannerStatus } from "./types";
@@ -13,7 +14,7 @@ import type { AdminBanner, BannerStatus } from "./types";
  */
 
 const COLUMNS =
-  "id, kind, title, body, button_label, button_url, background, product_image_path, image_path, image_mobile_path, starts_at, ends_at, is_active, position, updated_at";
+  "id, kind, title, body, button_label, button_url, background, product_image_path, image_path, image_mobile_path, starts_at, ends_at, is_active, position, theme_key, updated_at";
 
 type Row = {
   id: string;
@@ -30,6 +31,7 @@ type Row = {
   ends_at: string | null;
   is_active: boolean;
   position: number;
+  theme_key: string | null;
   updated_at: string;
 };
 
@@ -56,14 +58,17 @@ function toAdminBanner(row: Row, now: number): AdminBanner {
     isActive: row.is_active,
     status: statusOf(row, now),
     position: row.position,
+    themeKey: row.theme_key,
     updatedAt: row.updated_at,
   };
 }
 
 /**
- * Todos los banners (como máximo 3), en el orden del carrusel. La tienda
- * muestra, en este mismo orden, los que están "live" (getActiveBanners en
- * src/lib/store-data.ts).
+ * Todos los banners, en el orden del carrusel: los de siempre (themeKey
+ * null, hasta 5) y los de cada fecha especial (hasta 5 por fecha). La tienda
+ * muestra, en este mismo orden, los de siempre que están "live"
+ * (getActiveBanners) o, en una fecha especial, los activos de esa fecha
+ * (getThemeBanners, src/lib/store-data.ts).
  */
 export async function getBannersForAdmin(): Promise<AdminBanner[]> {
   await requireAppearanceAccess();
@@ -76,12 +81,16 @@ export async function getBannersForAdmin(): Promise<AdminBanner[]> {
   return data.map((row) => toAdminBanner(row, now));
 }
 
-/** Cuántos banners hay (para no ofrecer "Nuevo banner" si ya hay 3). */
-export async function countBannersForAdmin(): Promise<number> {
+/**
+ * Cuántos banners hay en una lista (null = los de siempre; una key = los de
+ * esa fecha especial), para no ofrecer "Nuevo banner" si ya está llena.
+ */
+export async function countBannersForAdmin(themeKey: string | null = null): Promise<number> {
   await requireAppearanceAccess();
   const supabase = await createClient();
 
-  const { count, error } = await supabase.from("banners").select("id", { count: "exact", head: true });
+  const query = supabase.from("banners").select("id", { count: "exact", head: true });
+  const { count, error } = await (themeKey ? query.eq("theme_key", themeKey) : query.is("theme_key", null));
   if (error) throw new Error("No se pudieron cargar los banners.");
   return count ?? 0;
 }
@@ -104,4 +113,39 @@ export async function getAnnouncementsForAdmin(): Promise<string[]> {
   const { data, error } = await supabase.from("store_announcements").select("text").order("position");
   if (error) throw new Error("No se pudo cargar la barra de anuncios.");
   return data.map((a) => a.text);
+}
+
+// ---------------------------------------------------------------------------
+// Fechas especiales
+// ---------------------------------------------------------------------------
+
+/**
+ * Todos los temas del catálogo (src/lib/seasonal-themes.ts) con lo guardado
+ * en la base. Un tema sin fila = apagado y sin fechas.
+ * Si la lectura falla devuelve null: la tarjeta muestra un aviso y el resto
+ * de Apariencia (anuncios y banners) sigue andando.
+ */
+export async function getSeasonalThemesForAdmin(): Promise<SeasonalThemeSetting[] | null> {
+  await requireAppearanceAccess();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("seasonal_themes")
+    .select("key, is_enabled, starts_on, ends_on, message, logo_path");
+  if (error) {
+    console.error(`[apariencia] no se pudieron leer las fechas especiales: ${error.message}`);
+    return null;
+  }
+
+  const saved = new Map(data.map((r) => [r.key, r]));
+  return SEASONAL_THEME_KEYS.map((key) => {
+    const r = saved.get(key);
+    return {
+      key,
+      enabled: r?.is_enabled ?? false,
+      startsOn: r?.starts_on ?? null,
+      endsOn: r?.ends_on ?? null,
+      message: r?.message ?? null,
+      logoPath: r?.logo_path ?? null,
+    };
+  });
 }

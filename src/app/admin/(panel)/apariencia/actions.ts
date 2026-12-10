@@ -4,7 +4,8 @@ import { refresh, updateTag } from "next/cache";
 import { getPanelAccess, requireAdmin } from "@/lib/auth";
 import { BANNERS_MAX } from "@/lib/banners";
 import { dayAfterStartToIso, dayStartToIso } from "@/lib/dates";
-import { STORE_ANNOUNCEMENTS_TAG, STORE_BANNERS_TAG } from "@/lib/store-cache";
+import { isSeasonalThemeKey, THEME_MESSAGE_MAX, themeInfo } from "@/lib/seasonal-themes";
+import { STORE_ANNOUNCEMENTS_TAG, STORE_BANNERS_TAG, STORE_THEMES_TAG } from "@/lib/store-cache";
 import { IMAGES_BUCKET } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 import { validateAnnouncements, validateBanner } from "./schema";
@@ -28,6 +29,7 @@ import type { ActionResult, BannerField, BannerFormValues } from "./types";
 
 const GENERIC_ERROR = "No se pudo guardar. Intentá de nuevo en unos segundos.";
 const MAX_BANNERS_ERROR = `Ya hay ${BANNERS_MAX} banners, que es el máximo. Eliminá uno para agregar otro.`;
+const MAX_THEME_BANNERS_ERROR = `Esta fecha ya tiene ${BANNERS_MAX} banners, que es el máximo. Eliminá uno para agregar otro.`;
 const IMAGE_MAX_BYTES = 3 * 1024 * 1024; // ya llegan comprimidas (~200–600 KB)
 const IMAGE_TYPES: Record<string, string> = {
   "image/webp": "webp",
@@ -61,7 +63,8 @@ async function checkAppearanceAccess(): Promise<ActionResult | null> {
 // ---------------------------------------------------------------------
 
 /**
- * FormData: id?, kind, title, body, buttonLabel, buttonUrl, background,
+ * FormData: id?, themeKey? (solo al crear: banner de una fecha especial),
+ *           kind, title, body, buttonLabel, buttonUrl, background,
  *           startsOn, endsOn, isActive ("true"/"false"),
  *           productImage? / image? / imageMobile? (archivos ya comprimidos),
  *           removeProductImage? / removeImage? / removeImageMobile? ("true")
@@ -74,6 +77,27 @@ export async function saveBanner(formData: FormData): Promise<ActionResult> {
   const text = (key: string) => String(formData.get(key) ?? "");
   const id = text("id").trim() || null;
   if (id && !UUID_PATTERN.test(id)) return { ok: false, error: "Banner inválido." };
+  // La lista (de siempre o de una fecha) se elige al crear y no cambia.
+  const newThemeKey = text("themeKey").trim() || null;
+  if (newThemeKey && (id || !isSeasonalThemeKey(newThemeKey))) return { ok: false, error: "Banner inválido." };
+
+  const supabase = await createClient();
+
+  // --- Si es edición, cómo está ahora (imágenes y lista) --------------
+  let previous: Paths = { product_image_path: null, image_path: null, image_mobile_path: null };
+  let themeKey = newThemeKey;
+  if (id) {
+    const { data: current, error } = await supabase
+      .from("banners")
+      .select("product_image_path, image_path, image_mobile_path, theme_key")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) return { ok: false, error: GENERIC_ERROR };
+    if (!current) return { ok: false, error: "Este banner ya no existe. Volvé a la lista." };
+    const { theme_key, ...paths } = current;
+    previous = paths;
+    themeKey = theme_key;
+  }
 
   const values: BannerFormValues = {
     kind: text("kind") as BannerFormValues["kind"],
@@ -82,8 +106,9 @@ export async function saveBanner(formData: FormData): Promise<ActionResult> {
     buttonLabel: text("buttonLabel"),
     buttonUrl: text("buttonUrl"),
     background: text("background") as BannerFormValues["background"],
-    startsOn: text("startsOn"),
-    endsOn: text("endsOn"),
+    // Los de una fecha especial no tienen fechas propias (usan las del tema).
+    startsOn: themeKey ? "" : text("startsOn"),
+    endsOn: themeKey ? "" : text("endsOn"),
     isActive: text("isActive") === "true",
   };
   const result = validateBanner(values);
@@ -102,21 +127,6 @@ export async function saveBanner(formData: FormData): Promise<ActionResult> {
     return { ok: false, error: "Revisá los datos marcados.", fieldErrors };
   }
   const data = result.data;
-
-  const supabase = await createClient();
-
-  // --- 2. Si es edición, las imágenes que tiene ahora -----------------
-  let previous: Paths = { product_image_path: null, image_path: null, image_mobile_path: null };
-  if (id) {
-    const { data: current, error } = await supabase
-      .from("banners")
-      .select("product_image_path, image_path, image_mobile_path")
-      .eq("id", id)
-      .maybeSingle();
-    if (error) return { ok: false, error: GENERIC_ERROR };
-    if (!current) return { ok: false, error: "Este banner ya no existe. Volvé a la lista." };
-    previous = current;
-  }
 
   // --- 3. Imágenes finales --------------------------------------------
   // Solo se suben las que usa el tipo elegido (la plantilla usa la foto de
@@ -184,12 +194,17 @@ export async function saveBanner(formData: FormData): Promise<ActionResult> {
       return { ok: false, error: GENERIC_ERROR };
     }
   } else {
-    // El lugar en el carrusel lo pone la base (trigger banners_assign_position).
-    const { data: saved, error } = await supabase.from("banners").insert(row).select("id").single();
+    // El lugar en el carrusel lo pone la base (trigger banners_assign_position, por lista).
+    const { data: saved, error } = await supabase
+      .from("banners")
+      .insert({ ...row, theme_key: themeKey })
+      .select("id")
+      .single();
     if (error || !saved) {
       await removeImageFiles(uploaded);
-      // HD409: ya hay 3 banners (el máximo).
-      return { ok: false, error: error?.code === "HD409" ? MAX_BANNERS_ERROR : GENERIC_ERROR };
+      // HD409: esa lista ya tiene el máximo de banners.
+      const full = themeKey ? MAX_THEME_BANNERS_ERROR : MAX_BANNERS_ERROR;
+      return { ok: false, error: error?.code === "HD409" ? full : GENERIC_ERROR };
     }
     savedId = saved.id;
   }
@@ -283,10 +298,11 @@ export async function deleteBanner(id: string): Promise<ActionResult> {
 
 /**
  * Borra archivos de Storage. Si falla no cortamos nada (los datos ya se
- * guardaron bien): a lo sumo queda un archivo sin usar.
+ * guardaron bien): a lo sumo queda un archivo sin usar. Solo dentro de la
+ * carpeta indicada (banners/ o temas/): nunca toca fotos de productos.
  */
-async function removeImageFiles(paths: string[]) {
-  const safe = paths.filter((p) => p.startsWith("banners/")); // nunca tocar otras carpetas
+async function removeImageFiles(paths: string[], folder: "banners/" | "temas/" = "banners/") {
+  const safe = paths.filter((p) => p.startsWith(folder) && !p.includes(".."));
   if (safe.length === 0) return;
   const supabase = await createClient();
   await supabase.storage.from(IMAGES_BUCKET).remove(safe);
@@ -318,6 +334,111 @@ export async function saveAnnouncements(
   if (error) return { ok: false, error: GENERIC_ERROR };
 
   updateTag(STORE_ANNOUNCEMENTS_TAG);
+  refresh();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------
+// Fechas especiales
+// ---------------------------------------------------------------------
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+const LOGO_MAX_BYTES = 1024 * 1024; // ya llega comprimido (~20–100 KB)
+
+/**
+ * Guarda un tema de fecha especial (prendido, fechas, mensaje y logo). La
+ * regla de que dos temas prendidos no se pisen la controla la base
+ * (save_seasonal_theme: HD409 con el tema que choca en `details`).
+ *
+ * FormData: key, enabled ("true"/"false"), startsOn, endsOn, message,
+ *           logo? (archivo ya comprimido), removeLogo? ("true").
+ * Logo: bucket product-images, carpeta temas/, nombre al azar. Si se cambia
+ * o se quita, se borra el viejo; si guardar falla, se borra lo recién subido.
+ */
+export async function saveSeasonalTheme(formData: FormData): Promise<{ ok: true } | { ok: false; error: string }> {
+  const denied = await checkAppearanceAccess();
+  if (denied && !denied.ok) return { ok: false, error: denied.error };
+  if (!(formData instanceof FormData)) return { ok: false, error: "Datos inválidos. Recargá la página." };
+
+  const text = (name: string) => {
+    const v = formData.get(name);
+    return typeof v === "string" ? v : "";
+  };
+  const key = text("key");
+  const enabledRaw = text("enabled");
+  const startsOn = text("startsOn");
+  const endsOn = text("endsOn");
+  const message = text("message").trim().replace(/\s+/g, " ");
+  if (!isSeasonalThemeKey(key) || (enabledRaw !== "true" && enabledRaw !== "false")) {
+    return { ok: false, error: "Datos inválidos. Recargá la página." };
+  }
+  const enabled = enabledRaw === "true";
+  if ((startsOn && !DAY_PATTERN.test(startsOn)) || (endsOn && !DAY_PATTERN.test(endsOn))) {
+    return { ok: false, error: "Revisá las fechas." };
+  }
+  if (enabled && (!startsOn || !endsOn)) {
+    return { ok: false, error: "Para prenderlo, completá \"Desde\" y \"Hasta\"." };
+  }
+  if (startsOn && endsOn && endsOn < startsOn) {
+    return { ok: false, error: "\"Hasta\" no puede ser antes que \"Desde\"." };
+  }
+  if (message.length > THEME_MESSAGE_MAX) {
+    return { ok: false, error: `El mensaje puede tener hasta ${THEME_MESSAGE_MAX} caracteres.` };
+  }
+  const logoEntry = formData.get("logo");
+  const logo = logoEntry instanceof File && logoEntry.size > 0 ? logoEntry : null;
+  if (logo && !(logo.type in IMAGE_TYPES)) return { ok: false, error: "El logo tiene que ser PNG, WebP o JPG." };
+  if (logo && logo.size > LOGO_MAX_BYTES) return { ok: false, error: "El logo es demasiado pesado (máx. 1 MB)." };
+
+  const supabase = await createClient();
+
+  // El logo que tiene ahora (para conservarlo o borrarlo).
+  const { data: current, error: readError } = await supabase
+    .from("seasonal_themes")
+    .select("logo_path")
+    .eq("key", key)
+    .maybeSingle();
+  if (readError) return { ok: false, error: GENERIC_ERROR };
+  const previousLogo = current?.logo_path ?? null;
+
+  let logoPath = text("removeLogo") === "true" ? null : previousLogo;
+  let uploaded: string | null = null;
+  if (logo) {
+    const path = `temas/${crypto.randomUUID()}.${IMAGE_TYPES[logo.type]}`;
+    const { error } = await supabase.storage
+      .from(IMAGES_BUCKET)
+      .upload(path, logo, { contentType: logo.type, upsert: false });
+    if (error) return { ok: false, error: "No se pudo subir el logo. Probá de nuevo." };
+    uploaded = path;
+    logoPath = path;
+  }
+
+  const { error } = await supabase.rpc("save_seasonal_theme", {
+    p_key: key,
+    p_enabled: enabled,
+    // La base acepta null (sin fecha / sin mensaje / sin logo); los tipos generados no lo reflejan.
+    p_starts_on: (startsOn || null) as string,
+    p_ends_on: (endsOn || null) as string,
+    p_message: (message || null) as string,
+    p_logo_path: logoPath as string,
+  });
+  if (error) {
+    if (uploaded) await removeImageFiles([uploaded], "temas/");
+    if (error.code === "HD409") {
+      const other = isSeasonalThemeKey(error.details) ? themeInfo(error.details).name : "otra fecha especial";
+      return {
+        ok: false,
+        error: `Las fechas se pisan con «${other}», que está prendida. Cambiá las fechas o apagá «${other}».`,
+      };
+    }
+    if (error.code === "HD422") return { ok: false, error: error.message };
+    return { ok: false, error: GENERIC_ERROR };
+  }
+
+  if (previousLogo && previousLogo !== logoPath) await removeImageFiles([previousLogo], "temas/");
+
+  updateTag(STORE_THEMES_TAG);
   refresh();
   return { ok: true };
 }

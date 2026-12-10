@@ -5,7 +5,7 @@ import { cn } from "cn";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 
 /**
- * Barra de anuncios (la franja roja fina de arriba de la tienda).
+ * Barra de anuncios (la franja roja debajo del menú de la tienda).
  * Componente de presentación: lo usan la tienda y la vista previa del panel.
  *
  *   - 1 mensaje        → fijo y centrado.
@@ -24,7 +24,7 @@ export function AnnouncementTicker({ messages }: { messages: string[] }) {
   return (
     <div className="bg-brand text-white">
       {messages.length === 1 ? (
-        <p className={cn(TEXT, "mx-auto w-full max-w-6xl px-4 py-2 text-center text-balance")}>{messages[0]}</p>
+        <p className={cn(TEXT, "mx-auto w-full max-w-6xl px-4 py-3.5 text-center md:py-4 text-balance")}>{messages[0]}</p>
       ) : reducedMotion ? (
         <Rotation messages={messages} />
       ) : (
@@ -34,7 +34,8 @@ export function AnnouncementTicker({ messages }: { messages: string[] }) {
   );
 }
 
-const TEXT = "text-[11px] leading-4 font-medium tracking-[0.08em] uppercase sm:text-xs";
+// Mismo alto que la franja de las fechas especiales (44–48 px), así la tienda no salta al cambiar.
+const TEXT = "text-xs leading-4 font-bold tracking-[0.14em] uppercase md:text-sm";
 
 // ---------------------------------------------------------------------------
 // Cinta que corre
@@ -64,7 +65,7 @@ function Marquee({ messages }: { messages: string[] }) {
       tabIndex={0}
       role="region"
       aria-label="Anuncios"
-      className="group overflow-hidden py-2 outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset"
+      className="group overflow-hidden py-3.5 md:py-4 outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset"
     >
       <div
         className="flex w-max animate-[marquee_linear_infinite] group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused] motion-reduce:animate-none"
@@ -102,7 +103,7 @@ function Rotation({ messages }: { messages: string[] }) {
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="grid px-4 py-2 outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset"
+      className="grid px-4 py-3.5 md:py-4 outline-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset"
     >
       {/* Todos apilados en la misma celda: así la barra no cambia de alto */}
       {messages.map((m, i) => (

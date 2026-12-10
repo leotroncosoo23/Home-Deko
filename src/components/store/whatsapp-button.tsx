@@ -18,6 +18,8 @@ export async function WhatsAppButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Escribinos por WhatsApp (se abre en otra pestaña)"
+      // data-whatsapp-float: en las fechas especiales lleva un detalle (globals.css)
+      data-whatsapp-float
       // env(safe-area-inset-bottom): en iPhone no queda tapado por la barra de inicio
       className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 inline-flex size-14 items-center justify-center gap-2 rounded-full bg-[#25D366] text-white shadow-lg shadow-black/15 transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:ring-[#25D366]/40 focus-visible:outline-none sm:right-6 sm:bottom-6 md:h-12 md:w-auto md:px-5"
     >

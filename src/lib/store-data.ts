@@ -4,10 +4,25 @@ import { BANNER_VIEW_COLUMNS, BANNERS_MAX, toBannerView, type BannerView } from 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CatalogSort } from "@/lib/catalog-params";
 import type { Database } from "@/lib/database.types";
-import { STORE_ANNOUNCEMENTS_TAG, STORE_BANNERS_TAG, STORE_CATEGORIES_TAG, STORE_PRODUCTS_TAG } from "@/lib/store-cache";
+import {
+  STORE_ANNOUNCEMENTS_TAG,
+  STORE_BANNERS_TAG,
+  STORE_CATEGORIES_TAG,
+  STORE_PRODUCTS_TAG,
+  STORE_THEMES_TAG,
+} from "@/lib/store-cache";
 import { BEST_SELLERS_MIN, pickBestSellersOrFeatured, rankBestSellers } from "@/lib/best-sellers";
 import { storeTree, type CategoryTreeNode } from "@/lib/categories";
 import { withGlobalDiscount } from "@/lib/global-discount";
+import {
+  activeTheme,
+  argentinaToday,
+  isSeasonalThemeKey,
+  secondsUntilThemeChange,
+  type ActiveSeasonalTheme,
+  type SeasonalThemeKey,
+  type SeasonalThemeSetting,
+} from "@/lib/seasonal-themes";
 import { publicImageUrl } from "@/lib/storage";
 import { discountPreview, priceCacheLife } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -681,10 +696,35 @@ export async function getActiveBanners(): Promise<BannerView[]> {
   const { data, error } = await createPublicClient()
     .from("banners")
     .select(BANNER_VIEW_COLUMNS)
+    .is("theme_key", null) // los de siempre (los de las fechas especiales van aparte)
     .order("position")
     .limit(BANNERS_MAX);
   if (error) throw new Error("No se pudieron leer los banners.");
 
+  return data.map(toBannerView);
+}
+
+/**
+ * Banners de una FECHA ESPECIAL (activos, en su orden). Mientras la fecha se
+ * ve, el inicio los muestra en lugar de los de siempre; sin ninguno, quedan
+ * los de siempre. No tienen fechas propias: usan las de la fecha especial.
+ * Si la lectura falla devuelve [] (quedan los de siempre).
+ */
+export async function getThemeBanners(themeKey: string): Promise<BannerView[]> {
+  "use cache";
+  cacheTag(STORE_BANNERS_TAG);
+  cacheLife("minutes");
+
+  const { data, error } = await createPublicClient()
+    .from("banners")
+    .select(BANNER_VIEW_COLUMNS)
+    .eq("theme_key", themeKey)
+    .order("position")
+    .limit(BANNERS_MAX);
+  if (error) {
+    console.warn(`[inicio] no se pudieron leer los banners de la fecha especial: ${error.message}`);
+    return [];
+  }
   return data.map(toBannerView);
 }
 
@@ -705,4 +745,87 @@ export async function getAnnouncements(): Promise<string[]> {
   if (error) throw new Error("No se pudo leer la barra de anuncios.");
 
   return data.map((a) => a.text);
+}
+
+// ---------------------------------------------------------------------------
+// Fechas especiales (tema de temporada del inicio)
+// ---------------------------------------------------------------------------
+
+/** Como mucho, la caché del tema dura un día (por si algo cambia sin updateTag). */
+const THEME_CACHE_MAX_S = 24 * 60 * 60;
+
+/** Lo que la tienda sabe de las fechas especiales (ver getSeasonalThemes). */
+export type StoreSeasonalThemes = {
+  /** La que se ve HOY, o null. */
+  active: ActiveSeasonalTheme | null;
+  /**
+   * Lo guardado de cada fecha (mensaje, último día y logo), también de las
+   * apagadas: lo usa la vista previa (/?tema=navidad) para mostrarla igual
+   * que va a salir. No hay nada privado: la tabla es de lectura pública.
+   */
+  saved: Partial<Record<SeasonalThemeKey, SeasonalThemeSaved>>;
+};
+export type SeasonalThemeSaved = { message: string | null; endsOn: string | null; logoUrl: string | null };
+
+/**
+ * FECHAS ESPECIALES: la que se ve hoy + lo guardado de todas.
+ *
+ * Caché: vence a la medianoche de Argentina en que alguna fecha prendida
+ * empieza o termina (secondsUntilThemeChange), así se prende y se apaga sola
+ * sin cron. Guardar en el panel llama a updateTag(STORE_THEMES_TAG).
+ *
+ * Si la lectura falla: sin fecha especial (la tienda sigue normal). Un error
+ * tirado dentro de un "use cache" haría fallar el build.
+ *
+ * En local, THEME_PREVIEW=navidad la muestra sin tocar la base (se ignora en
+ * producción). Para mirar una fecha un rato alcanza con /?tema=navidad.
+ */
+export async function getSeasonalThemes(): Promise<StoreSeasonalThemes> {
+  "use cache";
+  cacheTag(STORE_THEMES_TAG);
+
+  const { data, error } = await createPublicClient()
+    .from("seasonal_themes")
+    .select("key, is_enabled, starts_on, ends_on, message, logo_path");
+  if (error) {
+    console.warn(`[tienda] no se pudieron leer las fechas especiales: ${error.message}`);
+    cacheLife("minutes");
+    return { active: null, saved: {} };
+  }
+
+  const settings: SeasonalThemeSetting[] = data.flatMap((r) =>
+    isSeasonalThemeKey(r.key)
+      ? [
+          {
+            key: r.key,
+            enabled: r.is_enabled,
+            startsOn: r.starts_on,
+            endsOn: r.ends_on,
+            message: r.message,
+            logoPath: r.logo_path,
+          },
+        ]
+      : [],
+  );
+  const saved: StoreSeasonalThemes["saved"] = {};
+  for (const t of settings) {
+    saved[t.key] = { message: t.message, endsOn: t.endsOn, logoUrl: t.logoPath ? publicImageUrl(t.logoPath) : null };
+  }
+
+  const preview = process.env.NODE_ENV === "development" ? process.env.THEME_PREVIEW?.trim() : undefined;
+  if (preview && isSeasonalThemeKey(preview)) {
+    cacheLife("minutes");
+    return { active: { key: preview, message: saved[preview]?.message ?? null, endsOn: saved[preview]?.endsOn ?? null }, saved };
+  }
+
+  const now = new Date();
+  const seconds = Math.min(THEME_CACHE_MAX_S, secondsUntilThemeChange(settings, now) ?? THEME_CACHE_MAX_S);
+  // revalidate = expire: a la medianoche justa no se sirve la fecha vieja ni una vez.
+  cacheLife({ stale: Math.min(300, seconds), revalidate: seconds, expire: seconds });
+  return { active: activeTheme(settings, argentinaToday(now)), saved };
+}
+
+/** Solo la fecha especial que se ve hoy (o null). */
+export async function getActiveSeasonalTheme(): Promise<ActiveSeasonalTheme | null> {
+  return (await getSeasonalThemes()).active;
 }

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { BANNER_IMAGE_SIZES, type BannerView } from "@/lib/banners";
+import { isSeasonalThemeKey, themeInfo } from "@/lib/seasonal-themes";
 import { Field } from "../../productos/_components/field";
 import { useUnsavedWarning } from "../../productos/_components/use-unsaved-warning";
 import { saveBanner } from "../actions";
@@ -41,11 +42,24 @@ const EMPTY_BANNER: BannerFormValues = {
 /**
  * Formulario de un banner (nuevo o existente), con la vista previa en vivo.
  *
+ * themeKey: banner de una FECHA ESPECIAL (Navidad, Black Friday…). No tiene
+ * fechas propias: se ve en las de la fecha especial, en lugar de los de
+ * siempre. Un banner no cambia de lista después de creado.
+ *
  *   PC:      campos a la izquierda, vista previa fija a la derecha.
  *   Celular: vista previa arriba, campos abajo.
  */
-export function BannerForm({ banner }: { banner: AdminBanner | null }) {
+export function BannerForm({
+  banner,
+  themeKey = null,
+}: {
+  banner: AdminBanner | null;
+  /** Solo para uno nuevo: la fecha especial a la que pertenece. */
+  themeKey?: string | null;
+}) {
   const router = useRouter();
+  const theme = banner ? banner.themeKey : themeKey;
+  const themeName = isSeasonalThemeKey(theme) ? themeInfo(theme).name : null;
   const [pending, startTransition] = useTransition();
 
   const initial: BannerFormValues = banner
@@ -129,6 +143,7 @@ export function BannerForm({ banner }: { banner: AdminBanner | null }) {
 
     const formData = new FormData();
     if (banner) formData.set("id", banner.id);
+    else if (theme) formData.set("themeKey", theme);
     for (const [key, value] of Object.entries(values)) formData.set(key, String(value));
     for (const slot of ["productImage", "image", "imageMobile"] as const) {
       const img = images[slot];
@@ -312,9 +327,19 @@ export function BannerForm({ banner }: { banner: AdminBanner | null }) {
         <SectionCard
           icon={CalendarDays}
           title="Cuándo se ve"
-          description="Con fechas, se prende y se apaga solo."
+          description={
+            themeName
+              ? `En las fechas de «${themeName}», en lugar de los banners de siempre.`
+              : "Con fechas, se prende y se apaga solo."
+          }
           contentClassName="flex flex-col gap-5"
         >
+          {themeName ? (
+            <p className="text-sm text-muted-foreground">
+              Las fechas son las de «{themeName}» (en Fechas especiales). Mientras esa fecha se ve en la tienda, el
+              inicio muestra sus banners activos.
+            </p>
+          ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="banner-startsOn" label="Desde" optional error={errors.startsOn} help="Vacío = desde que lo guardás.">
               <Input
@@ -334,6 +359,7 @@ export function BannerForm({ banner }: { banner: AdminBanner | null }) {
               />
             </Field>
           </div>
+          )}
           <label htmlFor="banner-isActive" className="flex items-start gap-3 rounded-lg border p-3">
             <Switch
               id="banner-isActive"
