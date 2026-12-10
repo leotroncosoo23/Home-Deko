@@ -344,3 +344,497 @@
     display: none;
   }
 }
+
+/* =====================================================================
+   FECHAS ESPECIALES (temas de temporada)
+   ---------------------------------------------------------------------
+   SeasonalThemeFrame (src/components/store/seasonal/theme-context.tsx)
+   envuelve TODA la tienda en un <div data-tema-frame> con:
+     data-tema="navidad" | "black-friday" | …  → la fecha que se ve hoy
+     data-tema-dark                            → fechas de noche (Black Friday, Cyber, Año Nuevo)
+   Las páginas que se decoran (inicio y catálogo) marcan su <main> con
+   data-tema-page; el contenido de la página va en [data-tema-content]
+   (StoreFrame). Acá van los colores de noche, la decoración de las TARJETAS
+   DE PRODUCTO (nieve, escarapela, marco dorado…) y los detalles del botón de
+   WhatsApp y del carrito (en toda la tienda).
+   La franja de arriba, los banderines y las animaciones están en
+   src/components/store/seasonal/. Catálogo de fechas: src/lib/seasonal-themes.ts.
+
+   Las decoraciones son ::before (marco o brillo, toda la foto) y ::after
+   (calcomanía en la esquina de arriba a la derecha) de [data-card-image].
+   Nunca tapan el clic (pointer-events: none) y los recuadros de descuento
+   van por encima (z-[3] en product-card.tsx).
+   ===================================================================== */
+
+/* ---------- Temas oscuros: el inicio y el catálogo de noche ----------
+   (el encabezado y el pie quedan como siempre) */
+[data-tema-frame][data-tema-dark] [data-tema-content]:has([data-tema-page]) {
+  background-color: var(--background);
+  color: var(--foreground);
+  /* Contraste (mínimo 4,5): textos secundarios 9:1 y precios 6,5:1 sobre el fondo. */
+  --foreground: #f5f2ed;
+  --card: #141414;
+  --card-foreground: #f5f2ed;
+  --popover: #141414;
+  --popover-foreground: #f5f2ed;
+  --primary: #f5f2ed;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1a1a1a;
+  --secondary-foreground: #f5f2ed;
+  --muted: #1a1a1a;
+  --muted-foreground: #b5aea7;
+  --accent: #1a1a1a;
+  --accent-foreground: #f5f2ed;
+  --border: #2c2c2c;
+  --input: #3a3a3a;
+  /* Rojo más claro para que los precios se lean sobre negro. */
+  --brand: #ff5a5b;
+  --brand-hover: #ff7a7b;
+  --brand-soft: #2a1212;
+}
+[data-tema-frame][data-tema="black-friday"] [data-tema-content]:has([data-tema-page]) {
+  --background: #0a0a0a;
+}
+[data-tema-frame][data-tema="ano-nuevo"] [data-tema-content]:has([data-tema-page]) {
+  --background: #0b1026;
+  --card: #121a3a;
+  --muted: #151d40;
+  --secondary: #151d40;
+  --accent: #151d40;
+  --border: #26305a;
+  --brand: #ff6b6b;
+  --brand-soft: #2a1a3a;
+  /* Cielo de noche: un poco más claro arriba. */
+  background-image: radial-gradient(ellipse 120% 60% at 50% 0%, #1e2a5e 0%, transparent 70%);
+}
+[data-tema-frame][data-tema="cyber"] [data-tema-content]:has([data-tema-page]) {
+  --background: #070b1a;
+  --card: #0d1428;
+  --muted: #111a33;
+  --secondary: #111a33;
+  --accent: #111a33;
+  --border: #1e2a4a;
+  --brand: #ff6b81;
+  --brand-soft: #2a1030;
+  /* Grilla de neón de fondo. */
+  background-image:
+    linear-gradient(rgb(34 211 238 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(34 211 238 / 0.07) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+/* En las tarjetas, sobre el rojo claro el texto va oscuro (blanco no llega al contraste mínimo). */
+[data-tema-dark] [data-tema-page] [data-product-card] :is(.bg-brand, .hover\:bg-brand:hover) {
+  color: #0a0a0a;
+}
+/* El banner principal se ve como siempre (sus colores son los de la marca). */
+[data-tema-frame][data-tema-dark] [data-tema-content] [data-tema-keep] {
+  --background: #ffffff;
+  --foreground: #2b2b2b;
+  --muted: #f6f3f0;
+  --muted-foreground: #6b645e;
+  --border: #ddd6cf;
+  --brand: #c92728;
+  --brand-hover: #a81f20;
+  --brand-soft: #fceaea;
+  color: var(--foreground);
+}
+
+/* ---------- Tarjetas de producto: base de las decoraciones ---------- */
+[data-tema] [data-tema-page] [data-card-image]::before,
+[data-tema] [data-tema-page] [data-card-image]::after {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+[data-tema] [data-tema-page] [data-card-image]::before {
+  inset: 0;
+  border-radius: inherit;
+}
+[data-tema] [data-tema-page] [data-card-image]::after {
+  top: 8px;
+  right: 8px;
+  width: 30px;
+  height: 30px;
+  background: var(--tema-sticker) center / contain no-repeat;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.2));
+  @media (min-width: 768px) {
+    width: 36px;
+    height: 36px;
+  }
+}
+:is(
+    [data-tema="san-valentin"],
+    [data-tema="pascuas"],
+    [data-tema="hot-sale"],
+    [data-tema="dia-del-padre"],
+    [data-tema="fiestas-patrias"],
+    [data-tema="dia-del-amigo"],
+    [data-tema="dia-del-nino"],
+    [data-tema="primavera"],
+    [data-tema="dia-de-la-madre"],
+    [data-tema="cyber"],
+    [data-tema="black-friday"],
+    [data-tema="ano-nuevo"],
+    [data-tema="aniversario"]
+  )
+  [data-tema-page]
+  [data-card-image]::after {
+  content: "";
+}
+
+/* ---------- Navidad: nieve arriba de cada foto y bordes escarchados ---------- */
+[data-tema="navidad"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.9),
+    inset 0 0 22px 3px rgb(186 222 252 / 0.85);
+  background:
+    radial-gradient(circle at 0% 100%, rgb(255 255 255 / 0.85), transparent 22%),
+    radial-gradient(circle at 100% 100%, rgb(255 255 255 / 0.85), transparent 22%);
+}
+[data-tema="navidad"] [data-tema-page] [data-card-image]::after {
+  content: "";
+  inset: 0 0 auto 0;
+  width: auto;
+  height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 30' preserveAspectRatio='none'%3E%3Cpath d='M0 0H120V11C114 15 108 10 102 13C96 17 90 11 84 14C78 18 72 12 66 14C60 17 54 11 48 13C42 16 36 11 30 14C24 17 18 12 12 14C7 16 3 12 0 13Z' fill='white'/%3E%3Cpath d='M14 13l2 10 2-10zM39 13l1.5 7 1.5-7zM63 14l2 12 2-12zM89 13l1.5 7 1.5-7zM108 12l2 10 2-10z' fill='%23dbeefe'/%3E%3C/svg%3E")
+    top / 100% 100% no-repeat;
+  filter: drop-shadow(0 2px 2px rgb(56 100 140 / 0.3));
+  @media (min-width: 768px) {
+    width: auto;
+    height: 28px;
+  }
+}
+
+/* ---------- Calcomanías de la esquina ---------- */
+[data-tema-frame][data-tema="san-valentin"],
+[data-tema-frame][data-tema="aniversario"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='white'/%3E%3Cpath d='M18 27s-9-5.6-9-11.5A4.9 4.9 0 0 1 18 12.6a4.9 4.9 0 0 1 9 2.9C27 21.4 18 27 18 27z' fill='%23e11d48'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="aniversario"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='%23c92728'/%3E%3Cpath d='M18 27s-9-5.6-9-11.5A4.9 4.9 0 0 1 18 12.6a4.9 4.9 0 0 1 9 2.9C27 21.4 18 27 18 27z' fill='white'/%3E%3C/svg%3E");
+}
+[data-tema="san-valentin"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  box-shadow: inset 0 0 0 2px rgb(244 114 182 / 0.6), inset 0 0 24px rgb(251 207 232 / 0.7);
+}
+[data-tema-frame][data-tema="pascuas"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='white'/%3E%3Cellipse cx='18' cy='19' rx='8' ry='10.5' fill='%23fcd34d'/%3E%3Cpath d='M10.3 17l2.6-2.4 2.6 2.4 2.5-2.4 2.6 2.4 2.6-2.4 2.5 2.4' stroke='%23ec4899' stroke-width='1.6' fill='none'/%3E%3Cpath d='M10.6 22.5h14.8' stroke='%2360a5fa' stroke-width='1.6'/%3E%3Ccircle cx='15' cy='25.5' r='1.2' fill='%2334d399'/%3E%3Ccircle cx='21' cy='25.5' r='1.2' fill='%23a78bfa'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="hot-sale"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='white'/%3E%3Cpath d='M18 5c1 5 7.5 7.5 7.5 15a7.5 7.5 0 0 1-15 0c0-4.5 2.2-6.6 3.3-8.8 0 3.3 1.1 4.4 2.2 4.4 0-4.4 1-7.7 2-10.6z' fill='%23f97316'/%3E%3Cpath d='M18 17c.6 2.6 3.2 3.7 3.2 6.3a3.2 3.2 0 0 1-6.4 0c0-2.1 1.6-3.2 3.2-6.3z' fill='%23fde047'/%3E%3C/svg%3E");
+}
+[data-tema="hot-sale"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  background: linear-gradient(to top, rgb(249 115 22 / 0.42), rgb(239 68 68 / 0.12) 30%, transparent 55%);
+  animation: tema-flicker 2.4s ease-in-out infinite;
+}
+[data-tema-frame][data-tema="dia-del-padre"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='white'/%3E%3Cpath d='M18 18L7.5 11.5v13zM18 18l10.5-6.5v13z' fill='%231e3a8a'/%3E%3Crect x='15.3' y='14.8' width='5.4' height='6.4' rx='1.6' fill='%233b82f6'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="fiestas-patrias"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M14 22l-4 12 4-2.2 2 4.2 2.5-12.5zM22 22l4 12-4-2.2-2 4.2-2.5-12.5z' fill='%2374acdf'/%3E%3Ccircle cx='18' cy='15' r='12' fill='%2374acdf'/%3E%3Ccircle cx='18' cy='15' r='8.2' fill='white'/%3E%3Ccircle cx='18' cy='15' r='4.3' fill='%2374acdf'/%3E%3C/svg%3E");
+}
+[data-tema="fiestas-patrias"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  box-shadow: inset 0 0 0 3px rgb(116 172 223 / 0.55);
+}
+[data-tema-frame][data-tema="dia-del-amigo"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='white'/%3E%3Cpath transform='translate(14 15)' d='M0 -7L1.65 -2.27L6.66 -2.16L2.66 0.87L4.11 5.66L0 2.8L-4.11 5.66L-2.66 0.87L-6.66 -2.16L-1.65 -2.27Z' fill='%23facc15'/%3E%3Cpath transform='translate(23.5 23) scale(.7)' d='M0 -7L1.65 -2.27L6.66 -2.16L2.66 0.87L4.11 5.66L0 2.8L-4.11 5.66L-2.66 0.87L-6.66 -2.16L-1.65 -2.27Z' fill='%2314b8a6'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="dia-del-nino"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 24c0 4-3 5-2 10' stroke='%23525252' stroke-width='1' fill='none'/%3E%3Cellipse cx='18' cy='13' rx='9' ry='11' fill='%23ef4444'/%3E%3Cpath d='M16.5 23.5h3l-1.5 1.8z' fill='%23ef4444'/%3E%3Cellipse cx='14.5' cy='8.5' rx='2.2' ry='3.4' fill='white' opacity='.55'/%3E%3C/svg%3E");
+}
+[data-tema="dia-del-nino"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  border: 4px solid transparent;
+  border-image: linear-gradient(90deg, #ef4444, #f59e0b, #eab308, #22c55e, #3b82f6, #a855f7) 1;
+}
+[data-tema-frame][data-tema="primavera"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cellipse cx='9' cy='27' rx='6' ry='2.6' transform='rotate(-35 9 27)' fill='%2386efac'/%3E%3Cg fill='%23f9a8d4'%3E%3Ccircle cx='13' cy='10.6' r='3.4'/%3E%3Ccircle cx='16.2' cy='13' r='3.4'/%3E%3Ccircle cx='15' cy='16.8' r='3.4'/%3E%3Ccircle cx='11' cy='16.8' r='3.4'/%3E%3Ccircle cx='9.8' cy='13' r='3.4'/%3E%3C/g%3E%3Ccircle cx='13' cy='14' r='2.3' fill='%23fde047'/%3E%3Cg fill='%23c4b5fd'%3E%3Ccircle cx='25' cy='17.6' r='3'/%3E%3Ccircle cx='27.9' cy='19.7' r='3'/%3E%3Ccircle cx='26.8' cy='23.1' r='3'/%3E%3Ccircle cx='23.2' cy='23.1' r='3'/%3E%3Ccircle cx='22.1' cy='19.7' r='3'/%3E%3C/g%3E%3Ccircle cx='25' cy='20.6' r='2' fill='%23fef08a'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="dia-de-la-madre"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 33L13 19M18 33l5-14M18 33V18' stroke='%2316a34a' stroke-width='1.6'/%3E%3Cg fill='%23f43f5e'%3E%3Ccircle cx='12' cy='12.6' r='3'/%3E%3Ccircle cx='14.9' cy='14.7' r='3'/%3E%3Ccircle cx='13.8' cy='18.1' r='3'/%3E%3Ccircle cx='10.2' cy='18.1' r='3'/%3E%3Ccircle cx='9.1' cy='14.7' r='3'/%3E%3C/g%3E%3Ccircle cx='12' cy='15.6' r='2' fill='%23fde68a'/%3E%3Cg fill='%23fb7185'%3E%3Ccircle cx='24' cy='12.6' r='3'/%3E%3Ccircle cx='26.9' cy='14.7' r='3'/%3E%3Ccircle cx='25.8' cy='18.1' r='3'/%3E%3Ccircle cx='22.2' cy='18.1' r='3'/%3E%3Ccircle cx='21.1' cy='14.7' r='3'/%3E%3C/g%3E%3Ccircle cx='24' cy='15.6' r='2' fill='%23fde68a'/%3E%3Cg fill='%23fda4af'%3E%3Ccircle cx='18' cy='6.6' r='3'/%3E%3Ccircle cx='20.9' cy='8.7' r='3'/%3E%3Ccircle cx='19.8' cy='12.1' r='3'/%3E%3Ccircle cx='16.2' cy='12.1' r='3'/%3E%3Ccircle cx='15.1' cy='8.7' r='3'/%3E%3C/g%3E%3Ccircle cx='18' cy='9.6' r='2' fill='%23fde68a'/%3E%3Cpath d='M18 26l-5-3v6zM18 26l5-3v6z' fill='%23be185d'/%3E%3C/svg%3E");
+}
+[data-tema-frame][data-tema="cyber"] {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='17' fill='%23070b1a' stroke='%2322d3ee' stroke-width='1.5'/%3E%3Cpath d='M20 6L10 20h6.5l-2 10L25 15.5h-6.5z' fill='%2322d3ee'/%3E%3C/svg%3E");
+}
+[data-tema="cyber"] [data-tema-page] [data-card-image] {
+  box-shadow: 0 0 0 1px rgb(34 211 238 / 0.35), 0 0 22px -4px rgb(34 211 238 / 0.45);
+}
+[data-tema="cyber"] [data-tema-page] [data-card-image]::before {
+  content: "";
+  box-shadow: inset 0 0 0 1.5px rgb(34 211 238 / 0.8), inset 0 0 26px rgb(232 121 249 / 0.35);
+  animation: tema-pulse 2.6s ease-in-out infinite;
+}
+[data-tema-frame]:is([data-tema="black-friday"], [data-tema="ano-nuevo"]) {
+  --tema-sticker: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 3C19.2 13.5 22.5 16.8 33 18C22.5 19.2 19.2 22.5 18 33C16.8 22.5 13.5 19.2 3 18C13.5 16.8 16.8 13.5 18 3Z' fill='%23f5d37a'/%3E%3Cpath d='M28 4C28.4 7 29 7.6 32 8C29 8.4 28.4 9 28 12C27.6 9 27 8.4 24 8C27 7.6 27.6 7 28 4Z' fill='%23fff3c4'/%3E%3C/svg%3E");
+}
+:is([data-tema="black-friday"], [data-tema="ano-nuevo"]) [data-tema-page] [data-card-image] {
+  box-shadow: 0 0 0 1px rgb(212 175 55 / 0.55), 0 14px 30px -18px rgb(212 175 55 / 0.6);
+}
+:is([data-tema="black-friday"], [data-tema="ano-nuevo"]) [data-tema-page] [data-card-image]::after {
+  animation: tema-twinkle 2.6s ease-in-out infinite;
+}
+/* Un reflejo dorado que cruza la foto cada tanto. */
+:is([data-tema="black-friday"], [data-tema="ano-nuevo"]) [data-tema-page] [data-card-image]::before {
+  content: "";
+  background: linear-gradient(115deg, transparent 35%, rgb(255 236 170 / 0.35) 50%, transparent 65%) no-repeat;
+  background-size: 250% 100%;
+  animation: tema-sheen 5s ease-in-out infinite;
+}
+
+
+/* ---------- Botón de WhatsApp y carrito: un detalle de la fecha ----------
+   En toda la tienda. --tema-accesorio = la calcomanía de la fecha (en
+   Navidad, un gorro de Papá Noel). Va arriba a la izquierda (a la derecha
+   del carrito está el número). */
+[data-tema-frame] {
+  --tema-accesorio: var(--tema-sticker);
+}
+[data-tema-frame][data-tema="navidad"] {
+  --tema-accesorio: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M7 26C9 14 15 6 24 7c4 .5 6 4 7 9l-3 1c-1-3-2-5-4-5-3 0-5 6-6 14z' fill='%23dc2626'/%3E%3Crect x='4' y='23.5' width='22' height='7.5' rx='3.75' fill='white'/%3E%3Ccircle cx='29.5' cy='17.5' r='4' fill='white'/%3E%3C/svg%3E");
+}
+[data-tema] [data-whatsapp-float]::after,
+[data-tema] [data-cart-target]::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: var(--tema-accesorio) center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.25));
+}
+[data-tema] [data-whatsapp-float]::after {
+  top: -10px;
+  left: -8px;
+  width: 28px;
+  height: 28px;
+  transform: rotate(-16deg);
+  animation: tema-wiggle 6s ease-in-out infinite;
+}
+[data-tema] [data-cart-target] {
+  position: relative;
+}
+[data-tema] [data-cart-target]::after {
+  top: -9px;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  transform: rotate(-18deg);
+}
+/* Black Friday y Año Nuevo: aro dorado; Cyber: aro de neón. */
+:is([data-tema="black-friday"], [data-tema="ano-nuevo"]) [data-whatsapp-float] {
+  box-shadow:
+    0 0 0 2px #d4af37,
+    0 8px 24px -6px rgb(212 175 55 / 0.7);
+}
+[data-tema="cyber"] [data-whatsapp-float] {
+  box-shadow:
+    0 0 0 2px #22d3ee,
+    0 0 22px rgb(34 211 238 / 0.6);
+}
+
+@keyframes tema-sheen {
+  0%,
+  55% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -30% 0;
+  }
+}
+@keyframes tema-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes tema-flicker {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  40% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.85;
+  }
+}
+/* El detalle del botón de WhatsApp se mueve un poquito cada tanto. */
+@keyframes tema-wiggle {
+  0%,
+  86%,
+  100% {
+    transform: rotate(-16deg);
+  }
+  90% {
+    transform: rotate(-4deg);
+  }
+  95% {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes tema-twinkle {
+  0%,
+  100% {
+    transform: scale(0.85) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.1) rotate(15deg);
+  }
+}
+/* Franja de arriba: texto que corre (Black Friday y Cyber). */
+@keyframes tema-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* El desfile de cada fecha (Papá Noel, la avioneta, el globo…; theme-parade.tsx):
+   cruza la pantalla en la primera parte del ciclo y después espera afuera.
+   --parade-w = su ancho, --parade-rise = cuánto sube al cruzar. */
+@keyframes tema-parade {
+  0% {
+    transform: translate3d(calc(-1 * var(--parade-w, 260px) - 20px), 0, 0);
+  }
+  45%,
+  100% {
+    transform: translate3d(calc(100vw + 40px), var(--parade-rise, -40px), 0);
+  }
+}
+/* Conejo de Pascuas: salta. */
+@keyframes tema-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  45% {
+    transform: translateY(-22px) rotate(-4deg);
+    animation-timing-function: ease-in;
+  }
+}
+/* Globo y mariposas: suben y bajan despacio. */
+@keyframes tema-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+/* Alas (corazón de San Valentín). */
+@keyframes tema-flap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(28deg);
+  }
+}
+/* Alas de mariposa: se cierran y se abren. */
+@keyframes tema-flap-x {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.3);
+  }
+}
+/* Hélice de la avioneta. */
+@keyframes tema-prop {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.15);
+  }
+}
+/* Cartel de la avioneta: flamea. */
+@keyframes tema-wave {
+  0%,
+  100% {
+    transform: skewY(0deg);
+  }
+  50% {
+    transform: skewY(-2.5deg);
+  }
+}
+@keyframes tema-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+@keyframes tema-glitch {
+  0%,
+  92%,
+  100% {
+    text-shadow: 0 0 8px rgb(34 211 238 / 0.8);
+    transform: none;
+  }
+  94% {
+    text-shadow: -2px 0 #e879f9, 2px 0 #22d3ee;
+    transform: translateX(1px) skewX(-6deg);
+  }
+  96% {
+    text-shadow: 2px 0 #e879f9, -2px 0 #22d3ee;
+    transform: translateX(-1px) skewX(4deg);
+  }
+}
+
+@utility animate-tema-marquee {
+  animation: tema-marquee var(--duration, 30s) linear infinite;
+}
+@utility animate-tema-parade {
+  animation: tema-parade var(--parade-dur, 28s) linear 3s infinite;
+}
+@utility animate-tema-hop {
+  animation: tema-hop 0.7s infinite;
+}
+@utility animate-tema-drift {
+  animation: tema-drift 3.2s ease-in-out infinite;
+}
+@utility animate-tema-flap {
+  animation: tema-flap 0.5s ease-in-out infinite;
+}
+@utility animate-tema-flap-x {
+  animation: tema-flap-x 0.35s ease-in-out infinite;
+}
+@utility animate-tema-prop {
+  animation: tema-prop 0.12s linear infinite;
+}
+@utility animate-tema-wave {
+  animation: tema-wave 1.4s ease-in-out infinite;
+}
+@utility animate-tema-bob {
+  animation: tema-bob 1.6s ease-in-out infinite;
+}
+@utility animate-tema-glitch {
+  animation: tema-glitch 4s steps(1, end) infinite;
+}
+
+/* Con "reducir movimiento":
+   todo quieto. La decoración se sigue viendo. */
+@media (prefers-reduced-motion: reduce) {
+  [data-tema] [data-tema-deco],
+  [data-tema] [data-tema-deco] *,
+  [data-tema] [data-card-image]::before,
+  [data-tema] [data-card-image]::after,
+  [data-tema] [data-whatsapp-float]::after,
+  [data-tema] [data-cart-target]::after {
+    animation: none !important;
+  }
+}

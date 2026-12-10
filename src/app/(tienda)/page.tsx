@@ -6,9 +6,13 @@ import { StoreLocation } from "@/components/store/home/store-location";
 import { ProductCard } from "@/components/store/product-card";
 import { StoreBenefits } from "@/components/store/store-benefits";
 import { HowToBuyCompact } from "@/components/store/store-highlights";
+import { SeasonalTheme } from "@/components/store/seasonal/seasonal-theme";
+import { ThemeHero } from "@/components/store/seasonal/theme-hero";
 import { catalogHref } from "@/lib/catalog-params";
 import {
   getActiveBanners,
+  getActiveSeasonalTheme,
+  getThemeBanners,
   getBestSellersStrip,
   getNewArrivals,
   getOnSaleProducts,
@@ -38,12 +42,17 @@ const STRIP_IMAGE_SIZES = "(min-width: 1440px) 320px, (min-width: 768px) 24vw, 4
 /**
  * INICIO DE LA TIENDA (/): productos enseguida después del banner.
  *
- *   1. Banner principal (los del panel; 2 o 3 → carrusel) + barra de beneficios
+ *   1. Banner principal (los del panel; 2 o más → carrusel) + barra de beneficios
  *   2. Novedades       → los últimos 8 con stock          ("Ver todos": ?orden=nuevos)
  *   3. Categorías      → tarjetas con la foto de portada
  *   4. Ofertas         → hasta 8 con descuento y stock    ("Ver todos": ?ofertas=1)
  *   5. Más vendidos    → con 4 o más vendidos; si no, "Destacados"
  *   6. Estamos en Trevelin (datos de Configuración) + Cómo comprar (corto)
+ *
+ * Fechas especiales (Navidad, Black Friday…): si hay una vigente, sus
+ * banners (si tiene) en lugar de los de siempre, una franja arriba, animaciones
+ * y decoración en las tarjetas (SeasonalTheme + data-tema-page; ver
+ * src/lib/seasonal-themes.ts y src/components/store/seasonal/).
  *
  * Una tira sin productos no se muestra. Todo sale de la caché (igual para
  * todos, también para los admins): el inicio no lee la sesión y carga rápido.
@@ -55,14 +64,18 @@ const STRIP_IMAGE_SIZES = "(min-width: 1440px) 320px, (min-width: 768px) 24vw, 4
  * /terminos en el pie.
  */
 export default async function TiendaHomePage() {
-  const [banners, categories, settings, newArrivals, onSale, bestSellers] = await Promise.all([
+  const [normalBanners, categories, settings, newArrivals, onSale, bestSellers, theme] = await Promise.all([
     getActiveBanners(),
     getCategoryTree(),
     getStoreSettings(),
     getNewArrivals(),
     getOnSaleProducts(),
     getBestSellersStrip(),
+    getActiveSeasonalTheme(),
   ]);
+  // Fecha especial con banners propios: van esos; si no tiene, los de siempre.
+  const themeBanners = theme ? await getThemeBanners(theme.key) : [];
+  const banners = themeBanners.length > 0 ? themeBanners : normalBanners;
   // Solo PRINCIPALES con algún producto publicado (propio o de sus subcategorías), igual que el menú.
   const categoriesWithProducts = categories;
   const tienda = datosTienda(settings);
@@ -70,12 +83,22 @@ export default async function TiendaHomePage() {
   const hasLocation = Boolean(tienda.direccion || tienda.horarios || tienda.instagram);
 
   return (
-    <main className="flex flex-col pb-16">
+    // data-tema-page: en una fecha especial, el CSS decora las tarjetas de esta
+    // página y, en los temas oscuros, la pone de noche (globals.css).
+    <main data-tema-page className="flex flex-col pb-16">
       <h1 className="sr-only">Home Deko – Bazar, blanquería y deco en Trevelin</h1>
 
+      <SeasonalTheme variant="home" />
+
       {/* De borde a borde de la pantalla (sin márgenes ni bordes redondeados).
-          1 banner = fijo; 2 o 3 = carrusel. */}
-      <HeroBanners banners={banners} />
+          1 banner = fijo; 2 o más = carrusel. data-tema-keep: con un tema
+          oscuro, el banner conserva sus colores. ThemeHero: en la vista
+          previa de una fecha (/?tema=…) muestra los banners de esa fecha. */}
+      <div data-tema-keep>
+        <ThemeHero>
+          <HeroBanners banners={banners} />
+        </ThemeHero>
+      </div>
       <StoreBenefits pricing={pricing} freeShippingFrom={tienda.envioGratisDesde} />
 
       <div className={cn(STORE_CONTAINER, "flex flex-col gap-12 pt-8 md:gap-16 md:pt-12")}>

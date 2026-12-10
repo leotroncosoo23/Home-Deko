@@ -9,11 +9,13 @@ import { SectionCard } from "@/components/admin/section-card";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BANNERS_MAX } from "@/lib/banners";
-import { getAnnouncementsForAdmin, getBannersForAdmin } from "./data";
+import { argentinaToday, themeInfo, themeStatus } from "@/lib/seasonal-themes";
+import { getAnnouncementsForAdmin, getBannersForAdmin, getSeasonalThemesForAdmin } from "./data";
 import { AnnouncementsEditor } from "./_components/announcements-editor";
 import { AppearanceGate } from "./_components/appearance-gate";
 import { BannerList } from "./_components/banner-list";
 import { BannerPreview } from "./_components/banner-preview";
+import { SeasonalThemesEditor } from "./_components/seasonal-themes-editor";
 
 const section = getNavItem("/admin/apariencia");
 
@@ -22,8 +24,10 @@ export const metadata: Metadata = { title: "Apariencia de la tienda" };
 /**
  * /admin/apariencia — "Apariencia de la tienda":
  *   1. Barra de anuncios (hasta 4 mensajes).
- *   2. Banner principal: los que se ven HOY y la lista (hasta 3, en el orden
+ *   2. Banner principal: los que se ven HOY y la lista (hasta 5, en el orden
  *      del carrusel) con su estado.
+ *   3. Fechas especiales: temas de temporada (Navidad, Black Friday…), cada
+ *      una con sus banners (hasta 5) y su logo.
  *
  * Sección reservada (hoy solo el desarrollador; can_manage_appearance() en
  * la base): todo va dentro de AppearanceGate, que responde "No encontramos
@@ -46,10 +50,21 @@ export default function AppearancePage() {
 }
 
 async function Appearance() {
-  const [announcements, banners] = await Promise.all([getAnnouncementsForAdmin(), getBannersForAdmin()]);
+  const [announcements, allBanners, themes] = await Promise.all([
+    getAnnouncementsForAdmin(),
+    getBannersForAdmin(),
+    getSeasonalThemesForAdmin(),
+  ]);
+  // Los de siempre; los de las fechas especiales van dentro de cada fecha.
+  const banners = allBanners.filter((b) => b.themeKey === null);
+  const themeBanners = allBanners.filter((b) => b.themeKey !== null);
   // Los que se ven hoy, en el orden del carrusel (igual que la tienda).
   const live = banners.filter((b) => b.status === "live");
   const full = banners.length >= BANNERS_MAX;
+  // Si hoy se ve una fecha especial con banners activos, la tienda muestra esos.
+  const today = argentinaToday();
+  const liveTheme = themes?.find((t) => themeStatus(t, today) === "live") ?? null;
+  const liveThemeBanners = liveTheme ? themeBanners.filter((b) => b.themeKey === liveTheme.key && b.isActive) : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,7 +74,11 @@ async function Appearance() {
       <SectionCard
         icon={GalleryHorizontal}
         title="Banner principal"
-        description={liveText(live.map((b) => b.title))}
+        description={
+          liveTheme && liveThemeBanners.length > 0
+            ? `Hoy se ven los banners de «${themeInfo(liveTheme.key).name}» (Fechas especiales, más abajo).`
+            : liveText(live.map((b) => b.title))
+        }
         action={
           <div className="flex flex-wrap justify-end gap-2">
             <Link href="/" target="_blank" className={buttonVariants({ variant: "outline", size: "sm" })}>
@@ -74,7 +93,10 @@ async function Appearance() {
         }
       >
         {/* Vista previa del primero que se ve (en la tienda, los demás pasan después) */}
-        <BannerPreview banner={live[0] ?? null} initialDevice="desktop" />
+        <BannerPreview
+          banner={liveThemeBanners.length > 0 ? liveThemeBanners[0] : (live[0] ?? null)}
+          initialDevice="desktop"
+        />
       </SectionCard>
 
       {banners.length > 0 ? (
@@ -83,7 +105,7 @@ async function Appearance() {
           <p className="px-1 text-sm text-muted-foreground">
             {full
               ? `Ya hay ${BANNERS_MAX} banners, que es el máximo. Para agregar otro, eliminá uno.`
-              : `Podés tener hasta ${BANNERS_MAX} banners. Con 2 o 3 activos, en la tienda pasan solos cada 6 segundos, en este orden.`}
+              : `Podés tener hasta ${BANNERS_MAX} banners. Con 2 o más activos, en la tienda pasan solos cada 6 segundos, en este orden.`}
           </p>
         </div>
       ) : (
@@ -97,6 +119,8 @@ async function Appearance() {
           </Link>
         </div>
       )}
+
+      <SeasonalThemesEditor settings={themes} banners={themeBanners} today={today} />
     </div>
   );
 }

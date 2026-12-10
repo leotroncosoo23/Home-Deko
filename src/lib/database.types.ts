@@ -52,6 +52,7 @@ export type Database = {
           position: number
           product_image_path: string | null
           starts_at: string | null
+          theme_key: string | null
           title: string
           updated_at: string
         }
@@ -71,6 +72,7 @@ export type Database = {
           position?: number
           product_image_path?: string | null
           starts_at?: string | null
+          theme_key?: string | null
           title: string
           updated_at?: string
         }
@@ -89,6 +91,7 @@ export type Database = {
           position?: number
           product_image_path?: string | null
           starts_at?: string | null
+          theme_key?: string | null
           title?: string
           updated_at?: string
         }
@@ -1178,6 +1181,40 @@ export type Database = {
         }
         Relationships: []
       }
+      seasonal_themes: {
+        Row: {
+          created_at: string
+          ends_on: string | null
+          is_enabled: boolean
+          key: string
+          logo_path: string | null
+          message: string | null
+          starts_on: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on?: string | null
+          is_enabled?: boolean
+          key: string
+          logo_path?: string | null
+          message?: string | null
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string | null
+          is_enabled?: boolean
+          key?: string
+          logo_path?: string | null
+          message?: string | null
+          starts_on?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       stock_movements: {
         Row: {
           created_at: string
@@ -2038,6 +2075,17 @@ export type Database = {
       }
       save_coupon: { Args: { p: Json }; Returns: string }
       save_product: { Args: { p: Json }; Returns: Json }
+      save_seasonal_theme: {
+        Args: {
+          p_enabled: boolean
+          p_ends_on: string
+          p_key: string
+          p_logo_path: string
+          p_message: string
+          p_starts_on: string
+        }
+        Returns: undefined
+      }
       save_store_announcements: {
         Args: { p_texts: string[] }
         Returns: undefined

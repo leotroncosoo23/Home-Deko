@@ -1,13 +1,13 @@
 import { getAnnouncements } from "@/lib/store-data";
-import { AnnouncementTicker } from "./announcement-ticker";
+import { StoreStrip } from "./seasonal/store-strip";
 
 /**
- * Barra de anuncios de la tienda: los mensajes de "Apariencia de la tienda"
- * (tabla store_announcements, hasta 4). Sin mensajes, no aparece.
- * Los datos llegan de la caché (la tienda sigue siendo estática); cómo se
- * muestran (fijo, cinta o rotación) lo decide AnnouncementTicker.
+ * Franja de la tienda, debajo del menú: los mensajes de "Apariencia de la
+ * tienda" (tabla store_announcements, hasta 4) en la barra roja o, en una
+ * fecha especial, intercalados en la franja de la fecha (StoreStrip).
+ * Los datos llegan de la caché (la tienda sigue siendo estática).
  */
 export async function AnnouncementBar() {
   const messages = await getAnnouncements();
-  return <AnnouncementTicker messages={messages} />;
+  return <StoreStrip announcements={messages} />;
 }

@@ -11,8 +11,10 @@
  *                       y oculta sus productos)
  *   Banners           → STORE_BANNERS_TAG    (banner principal)
  *   Barra de anuncios → STORE_ANNOUNCEMENTS_TAG
+ *   Fechas especiales → STORE_THEMES_TAG     (tema de temporada del inicio)
  */
 export const STORE_PRODUCTS_TAG = "store-products";
 export const STORE_CATEGORIES_TAG = "store-categories";
 export const STORE_BANNERS_TAG = "store-banners";
 export const STORE_ANNOUNCEMENTS_TAG = "store-announcements";
+export const STORE_THEMES_TAG = "store-seasonal-themes";

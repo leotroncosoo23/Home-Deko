@@ -425,19 +425,22 @@ export const GUIAS: Record<GuiaId, Guia> = {
     id: "apariencia",
     feature: "appearance", // hoy solo el desarrollador
     titulo: "Apariencia de la tienda",
-    resumen: "La barra de anuncios de arriba de todo y los banners grandes del inicio (hasta 3, en carrusel).",
+    resumen:
+      "La barra de anuncios (debajo del menú), los banners grandes del inicio (hasta 5, en carrusel) y las fechas especiales (Navidad, Black Friday, Día de la Madre…), que decoran la tienda y pueden tener sus propios banners y su logo.",
     pasosRapidos: [
       "Barra de anuncios: escribí hasta 4 mensajes cortos y tocá \"Guardar mensajes\".",
-      "Banner: tocá \"Nuevo banner\" y elegí \"Plantilla\" (armado con la marca) o \"Imagen completa\" (diseñada aparte). Podés tener hasta 3.",
-      "Con 2 o 3 activos, en la tienda pasan solos cada 6 segundos. Ordenalos con las flechas de la lista.",
+      "Banner: tocá \"Nuevo banner\" y elegí \"Plantilla\" (armado con la marca) o \"Imagen completa\" (diseñada aparte). Podés tener hasta 5.",
+      "Con 2 o más activos, en la tienda pasan solos cada 6 segundos. Ordenalos con las flechas de la lista.",
       "Si el banner es para una fecha (Navidad, Día de la Madre…), poné \"Desde\" y \"Hasta\": se prende y se apaga solo.",
       "Si no hay ningún banner activo, la tienda muestra el de Home Deko.",
+      "Fechas especiales: tocá \"Editar\" en la fecha, prendela, poné \"Desde\" y \"Hasta\" (o usá las sugeridas) y guardá. Con \"Ver cómo queda\" la mirás antes.",
+      "Banners de una fecha: dentro de la fecha, tocá \"Nuevo banner para esta fecha\" (hasta 5). Se ven solos en sus días, en lugar de los de siempre.",
     ],
     pasos: [
       {
         titulo: "Barra de anuncios",
         texto:
-          "Es la franja roja fina de arriba de todo en la tienda. Escribí hasta 4 mensajes (de hasta 120 caracteres cada uno), ordenalos con las flechas y tocá \"Guardar mensajes\". Con 1 mensaje queda fijo y centrado; con 2 o más, corren uno detrás del otro (se frenan al pasar el mouse). Si la persona tiene activado \"reducir movimiento\" en su celular o compu, en vez de correr van cambiando cada 4 segundos. Sin mensajes, la barra no se muestra.",
+          "Es la franja roja que está debajo del menú, en todas las páginas de la tienda. En una fecha especial, la reemplaza la franja de la fecha, con estos mismos mensajes intercalados con el de la fecha. Escribí hasta 4 mensajes (de hasta 120 caracteres cada uno), ordenalos con las flechas y tocá \"Guardar mensajes\". Con 1 mensaje queda fijo y centrado; con 2 o más, corren uno detrás del otro (se frenan al pasar el mouse). Si la persona tiene activado \"reducir movimiento\" en su celular o compu, en vez de correr van cambiando cada 4 segundos. Sin mensajes, la barra no se muestra.",
       },
       {
         titulo: "Plantilla de marca",
@@ -447,12 +450,12 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         titulo: "Imagen completa",
         texto:
-          "Si el banner lo diseñan aparte (por ejemplo en Canva), subí la imagen para PC de 1920 × 800 px (va de borde a borde de la pantalla) y, si querés, otra para celular de 1080 × 1350 px (si no, se usa la de PC). Con 2 o 3 banners conviene subir siempre la de celular: si falta, la de PC se recorta para que tenga el mismo alto que los demás. Dejá los textos importantes lejos de los bordes: en pantallas distintas se puede recortar un poco. Escribí una descripción corta de la imagen: la usan quienes navegan con lector de pantalla. Si ponés un link, toda la imagen se puede tocar.",
+          "Si el banner lo diseñan aparte (por ejemplo en Canva), subí la imagen para PC de 1920 × 800 px (va de borde a borde de la pantalla) y, si querés, otra para celular de 1080 × 1350 px (si no, se usa la de PC). Con 2 o más banners conviene subir siempre la de celular: si falta, la de PC se recorta para que tenga el mismo alto que los demás. Dejá los textos importantes lejos de los bordes: en pantallas distintas se puede recortar un poco. Escribí una descripción corta de la imagen: la usan quienes navegan con lector de pantalla. Si ponés un link, toda la imagen se puede tocar.",
       },
       {
         titulo: "Varios banners (carrusel)",
         texto:
-          "Podés tener hasta 3 banners. Si hay 2 o 3 activos y en fecha, en la tienda se muestran en carrusel: pasan solos cada 6 segundos, con flechas en la PC, deslizando con el dedo en el celular y con puntitos abajo para elegir uno. Se frena al pasar el mouse o al tocarlo, y tiene un botón para pausarlo. Si la persona tiene activado \"reducir movimiento\" en su celular o compu, no pasa solo. El orden es el de la lista: usá las flechas ↑ ↓ de cada banner para subirlo o bajarlo. Con 3 banners ya no aparece \"Nuevo banner\": eliminá uno para agregar otro.",
+          "Podés tener hasta 5 banners. Si hay 2 o más activos y en fecha, en la tienda se muestran en carrusel: pasan solos cada 6 segundos, con flechas en la PC, deslizando con el dedo en el celular y con puntitos abajo para elegir uno. Se frena al pasar el mouse o al tocarlo, y tiene un botón para pausarlo. Si la persona tiene activado \"reducir movimiento\" en su celular o compu, no pasa solo. El orden es el de la lista: usá las flechas ↑ ↓ de cada banner para subirlo o bajarlo. Con 5 banners ya no aparece \"Nuevo banner\": eliminá uno para agregar otro.",
       },
       {
         titulo: "Link del botón",
@@ -468,6 +471,31 @@ export const GUIAS: Record<GuiaId, Guia> = {
         titulo: "Pausar o eliminar",
         texto:
           "Apagá \"Activo\" para sacarlo de la tienda sin borrarlo (lo volvés a prender cuando quieras). \"Eliminar\" lo borra definitivamente, junto con sus imágenes. Si no queda ninguno activo, la tienda muestra el banner de Home Deko por defecto.",
+      },
+      {
+        titulo: "Fechas especiales",
+        texto:
+          "Cada fecha (San Valentín, Pascuas, Hot Sale, Día del Padre, Fiestas patrias, Día del Amigo, Día del Niño, Primavera, Día de la Madre, CyberMonday, Black Friday, Navidad, Año Nuevo y Aniversario) tiene su propio diseño: en el inicio, una franja con un mensaje debajo del menú (en toda la tienda, en lugar de la barra roja y con tus anuncios intercalados), animaciones (nieve, corazones, globos, fuegos artificiales…), un personaje que cruza la pantalla cada tanto (Papá Noel en trineo, un conejo, un globo aerostático, mariposas o una avioneta con un cartel) y una decoración en las fotos de los productos; en \"Todos los productos\", las categorías y la búsqueda, lo mismo pero con animaciones más suaves. Además, un detalle en el carrito y en el botón de WhatsApp, el emoji de la fecha en el aviso \"Agregado al carrito\", un adorno sobre el pie de página y un festejo en la página del pedido cuando se aprueba el pago. Black Friday, CyberMonday y Año Nuevo ponen el inicio y el catálogo oscuros. En Black Friday, CyberMonday y Hot Sale la franja muestra cuánto falta para que termine (\"Termina en 1 d 04:12:33\").",
+      },
+      {
+        titulo: "Prender una fecha especial",
+        texto:
+          "Tocá \"Editar\", prendé el interruptor y poné \"Desde\" y \"Hasta\": se ve desde las 0 h del primer día hasta las 23:59 del último, y se prende y se apaga sola. \"Usar las fechas sugeridas\" completa las del año (por ejemplo, la semana antes del Día de la Madre, que es el tercer domingo de octubre). El mensaje es opcional: si lo dejás vacío va el de siempre. Se ve una sola fecha a la vez, así que dos fechas prendidas no pueden pisarse: si pasa, te avisa con cuál choca.",
+      },
+      {
+        titulo: "Banners de una fecha especial",
+        texto:
+          "Dentro de cada fecha (\"Editar\") está \"Banners de esta fecha\": tocá \"Nuevo banner para esta fecha\" y armalo igual que los de siempre (plantilla o imagen completa). No llevan fechas propias: se ven solos en los días de la fecha especial, EN LUGAR de los de siempre, y se apagan con ella. Hasta 5 por fecha, ordenados con las flechas; con \"Activo\" apagado no se ven. Si la fecha no tiene banners activos, quedan los de siempre. \"Ver cómo queda\" también muestra sus banners.",
+      },
+      {
+        titulo: "Logo de la fecha",
+        texto:
+          "En \"Logo de la fecha\" podés subir un logo especial (por ejemplo, uno navideño). Mientras la fecha se ve, reemplaza al de siempre en el encabezado, el menú y el pie de la tienda. Conviene un PNG con fondo transparente y apaisado, como el logo de siempre. \"Quitar\" vuelve al de siempre.",
+      },
+      {
+        titulo: "Ver cómo queda",
+        texto:
+          "\"Ver cómo queda\" abre el inicio con esa fecha en otra pestaña, aunque no esté prendida ni sea su fecha. No cambia nada en la tienda: solo lo ves vos en esa pestaña. Las animaciones no aparecen si la compu o el celular tienen activado \"reducir movimiento\".",
       },
     ],
   },
@@ -542,7 +570,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         titulo: "Banner y barra de anuncios",
         texto:
-          "Los banners grandes del inicio (pueden ser hasta 3, que pasan solos) y los mensajes de la barra roja de arriba de todo los actualiza Leo. Pedíselos por WhatsApp (botón \"WhatsApp\" en la Ayuda) con el texto, las fechas y la imagen si la tenés.",
+          "Los banners grandes del inicio (pueden ser hasta 5, que pasan solos) y los mensajes de la barra roja de debajo del menú los actualiza Leo. Pedíselos por WhatsApp (botón \"WhatsApp\" en la Ayuda) con el texto, las fechas y la imagen si la tenés.",
       },
       {
         titulo: "Ver como cliente",
@@ -641,7 +669,7 @@ export const PREGUNTAS_FRECUENTES: { pregunta: string; respuesta: string }[] = [
   {
     pregunta: "¿Cómo cambio el banner del inicio o los mensajes de la barra de arriba?",
     respuesta:
-      "Los actualiza Leo: pedíselos por WhatsApp (botón \"WhatsApp\" arriba de esta página). Para el banner, contale qué querés mostrar y desde qué día hasta qué día, por ejemplo una promo de Navidad del 1 al 25 de diciembre, y mandale la foto o la imagen si ya la tenés: queda programado y se prende y se apaga solo en esas fechas. Puede haber hasta 3 banners a la vez: pasan solos uno detrás del otro, en el orden que le pidas. Para la barra roja de arriba de todo, pasale los mensajes (hasta 4 cortos, por ejemplo \"Envíos a todo el país\" o un aviso de feriado).",
+      "Los actualiza Leo: pedíselos por WhatsApp (botón \"WhatsApp\" arriba de esta página). Para el banner, contale qué querés mostrar y desde qué día hasta qué día, por ejemplo una promo de Navidad del 1 al 25 de diciembre, y mandale la foto o la imagen si ya la tenés: queda programado y se prende y se apaga solo en esas fechas. Puede haber hasta 5 banners a la vez: pasan solos uno detrás del otro, en el orden que le pidas. Para la barra roja de arriba de todo, pasale los mensajes (hasta 4 cortos, por ejemplo \"Envíos a todo el país\" o un aviso de feriado).",
   },
   {
     pregunta: "¿Qué productos aparecen en \"Destacados\" del inicio?",

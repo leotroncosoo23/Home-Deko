@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Clock, MapPin, Undo2 } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { StoreLogo } from "@/components/store/seasonal/store-logo";
 import { SocialLinks } from "@/components/social-links";
 import { NOMBRE_COMERCIO } from "@/content/legales";
 import { formatCuit } from "@/lib/format";
@@ -48,7 +48,7 @@ export async function SiteFooter() {
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             {/* Logo sin la frase + la frase como texto: a este tamaño se lee bien */}
-            <Logo variant="wordmark" decorative className="h-9 w-auto self-start" />
+            <StoreLogo decorative className="h-9 w-auto self-start" themedClassName="h-12 w-auto self-start" />
             <p className="text-[11px] font-medium tracking-[0.3em] text-foreground uppercase">Artículos del hogar</p>
           </div>
           <p className="max-w-xs leading-6">Tu casa, tu refugio, con diseño y calidez.</p>

@@ -107,7 +107,8 @@ export function ProductCard({
             />
           )}
 
-          <div className="absolute top-2.5 left-2.5">
+          {/* z-[3]: por encima de la decoración de las fechas especiales (globals.css) */}
+          <div className="absolute top-2.5 left-2.5 z-[3]">
             <ProductBadges product={p} />
           </div>
         </div>

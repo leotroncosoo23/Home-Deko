@@ -27,8 +27,11 @@ import { BANNER_STATUS_LABELS, type AdminBanner, type BannerStatus } from "../ty
 /**
  * Lista de banners en el orden del carrusel: número, subir/bajar, miniatura,
  * fechas, estado, "Activo", editar y eliminar.
+ *
+ * inTheme: lista de una FECHA ESPECIAL. Sus banners no tienen fechas ni
+ * estado propio (se ven en las fechas del tema): solo el tipo y "Activo".
  */
-export function BannerList({ banners }: { banners: AdminBanner[] }) {
+export function BannerList({ banners, inTheme = false }: { banners: AdminBanner[]; inTheme?: boolean }) {
   // El banner a eliminar se conserva al cerrar el diálogo (para la animación).
   const [toDelete, setToDelete] = useState<AdminBanner | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -56,6 +59,7 @@ export function BannerList({ banners }: { banners: AdminBanner[] }) {
             number={i + 1}
             canMoveUp={i > 0}
             canMoveDown={i < banners.length - 1}
+            inTheme={inTheme}
             moving={moving}
             onMove={(direction) => move(b, direction)}
             onDelete={() => {
@@ -75,6 +79,7 @@ function BannerRow({
   number,
   canMoveUp,
   canMoveDown,
+  inTheme,
   moving,
   onMove,
   onDelete,
@@ -83,6 +88,7 @@ function BannerRow({
   number: number;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  inTheme: boolean;
   moving: boolean;
   onMove: (direction: "up" | "down") => void;
   onDelete: () => void;
@@ -137,10 +143,11 @@ function BannerRow({
             <Link href={`/admin/apariencia/banner/${b.id}`} className="truncate font-medium hover:underline">
               {b.title}
             </Link>
-            <StatusBadge status={b.status} />
+            {!inTheme && <StatusBadge status={b.status} />}
           </div>
           <p className="text-sm text-muted-foreground">
-            {b.kind === "template" ? "Plantilla" : "Imagen completa"} · {datesText(b)}
+            {b.kind === "template" ? "Plantilla" : "Imagen completa"}
+            {!inTheme && <> · {datesText(b)}</>}
           </p>
         </div>
       </div>

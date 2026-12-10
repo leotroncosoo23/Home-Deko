@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SeasonalTheme } from "@/components/store/seasonal/seasonal-theme";
 import { Breadcrumbs } from "@/components/store/catalog/breadcrumbs";
 import {
   CATALOG_HEADER,
@@ -40,11 +41,15 @@ export async function generateMetadata({ searchParams }: PageProps<"/buscar">): 
 
 export default function SearchPage({ searchParams }: PageProps<"/buscar">) {
   return (
-    <main className={CATALOG_MAIN}>
-      <Suspense fallback={<CatalogSkeleton />}>
-        <SearchResults searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <>
+      <SeasonalTheme variant="catalog" />
+      {/* data-tema-page: en una fecha especial, decora las tarjetas (globals.css). */}
+      <main data-tema-page className={CATALOG_MAIN}>
+        <Suspense fallback={<CatalogSkeleton />}>
+          <SearchResults searchParams={searchParams} />
+        </Suspense>
+      </main>
+    </>
   );
 }
 

@@ -5,7 +5,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 import { CART_MAX_ITEMS, CART_MAX_QTY, type CartData, type CartLine } from "@/lib/cart";
 import { getPrices } from "@/lib/pricing";
-import { previewVariantPrice } from "@/lib/store-data";
+import type { BannerView } from "@/lib/banners";
+import { isSeasonalThemeKey } from "@/lib/seasonal-themes";
+import { getThemeBanners, previewVariantPrice } from "@/lib/store-data";
 import { getStoreSettings, globalDiscountFrom, pricingFrom, shippingFrom } from "@/lib/store-settings";
 import { publicImageUrl } from "@/lib/storage";
 import { CUSTOMER_VIEW_COOKIE, CUSTOMER_VIEW_VALUE } from "@/lib/store-viewer";
@@ -186,4 +188,14 @@ export async function getCartLines(input: unknown): Promise<CartData> {
     pricing,
     globalDiscount: globalDiscountFrom(settings),
   };
+}
+
+/**
+ * Banners de una fecha especial para la VISTA PREVIA del inicio (/?tema=…).
+ * Son los mismos que la tienda ya deja leer a cualquiera (banners activos):
+ * no expone nada nuevo. Una key desconocida → [] (quedan los de siempre).
+ */
+export async function previewThemeBanners(themeKey: unknown): Promise<BannerView[]> {
+  if (!isSeasonalThemeKey(themeKey)) return [];
+  return getThemeBanners(themeKey);
 }

@@ -25,8 +25,10 @@ export type AdminBanner = BannerView & {
   endsOn: string;
   isActive: boolean;
   status: BannerStatus;
-  /** Lugar en el carrusel (1 a 3). Lo asigna la base; se cambia con move_banner. */
+  /** Lugar en el carrusel (1 a 5, dentro de su lista). Lo asigna la base; se cambia con move_banner. */
   position: number;
+  /** null = banner de siempre; una key = banner de esa fecha especial (sin fechas propias). */
+  themeKey: string | null;
   updatedAt: string;
 };
 
