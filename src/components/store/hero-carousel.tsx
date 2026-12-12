@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useCallback, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { CAROUSEL_INTERVAL_MS } from "@/lib/banners";
 import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
@@ -9,27 +9,37 @@ import { usePrefersReducedMotion } from "@/lib/use-reduced-motion";
 export type CarouselSlide = { key: string; content: React.ReactNode };
 
 /**
- * CARRUSEL del banner principal (2 o 3 banners). Sin librerías:
+ * CARRUSEL del banner principal (2 a 5 banners). Sin librerías:
  *
  *   - El deslizamiento es CSS scroll-snap: en el celular se pasa con el dedo
  *     de forma nativa (con la inercia del sistema), sin JS de por medio.
- *   - El JS solo hace lo demás: pasar solo cada 6 s, flechas (PC), puntitos
+ *   - El JS solo hace lo demás: pasar solo cada 6 s, flechas (PC), rayitas
  *     y saber cuál se ve (a partir de la posición del scroll).
  *
- * Se pausa:
+ * Controles livianos: en vez de la pastilla negra con puntitos y pausa, unas
+ * rayitas finitas pegadas al borde de abajo de la imagen, blancas con un
+ * contorno oscuro sutil para que se vean sobre cualquier foto. Las flechas
+ * (solo PC) aparecen al pasar el mouse.
+ *
+ * El tiempo lo marca la rayita del banner actual, que se va llenando: es una
+ * animación CSS de 6 s y, al terminar (animationend), pasa al siguiente. Así
+ * lo que se ve y el cambio van siempre juntos, también al pausar.
+ *
+ * Se pausa (la rayita se queda quieta):
  *   - al pasar el mouse por encima (solo mouse: en el celular un toque no
  *     dispara un "mouseleave" y quedaría pausado para siempre);
- *   - mientras se lo toca con el dedo (al soltar, vuelve a contar 6 s);
- *   - mientras tiene el foco del teclado (Tab);
- *   - con el botón de pausa (lo piden las pautas de accesibilidad para todo
- *     lo que se mueve solo más de 5 segundos);
- *   - siempre, si la persona pidió "reducir movimiento" (prefers-reduced-motion):
- *     no pasa solo y los cambios son sin animación.
+ *   - mientras se lo toca con el dedo (al soltar, sigue);
+ *   - mientras tiene el foco del teclado (Tab).
+ * Se DETIENE del todo (rayita llena, sin pasar solo) en cuanto la persona
+ * elige un banner a mano: una rayita, una flecha o ← →. Eso reemplaza al
+ * botón de pausa que piden las pautas de accesibilidad (todo lo que se mueve
+ * solo más de 5 s se tiene que poder parar), sin parecer un reproductor.
+ * Con "reducir movimiento" (prefers-reduced-motion) nunca pasa solo.
  *
  * Accesibilidad: región con aria-roledescription "carrusel"; cada diapositiva
  * es un grupo "1 de 3". Las que no se ven son "inert" (el Tab no entra en sus
  * links y el lector de pantalla no las lee). Mientras pasa sola, los cambios
- * no se anuncian (aria-live off); pausada, sí (polite). Flechas ← → del
+ * no se anuncian (aria-live off); detenida, sí (polite). Flechas ← → del
  * teclado cuando el foco está adentro.
  */
 export function HeroCarousel({ slides, slideClassName }: { slides: CarouselSlide[]; slideClassName: string }) {
@@ -56,12 +66,14 @@ export function HeroCarousel({ slides, slideClassName }: { slides: CarouselSlide
     [count, reducedMotion],
   );
 
-  // Pasa solo: cada vez que cambia la diapositiva (sola o a mano), cuenta 6 s de nuevo.
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setTimeout(() => goTo(active + 1), CAROUSEL_INTERVAL_MS);
-    return () => window.clearTimeout(timer);
-  }, [running, active, goTo]);
+  /** La persona eligió a mano: va ahí y deja de pasar solo. */
+  const choose = useCallback(
+    (index: number) => {
+      setStopped(true);
+      goTo(index);
+    },
+    [goTo],
+  );
 
   // Cuál se ve: la que ocupa más de la mitad del ancho.
   function handleScroll() {
@@ -74,10 +86,10 @@ export function HeroCarousel({ slides, slideClassName }: { slides: CarouselSlide
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowLeft") {
       e.preventDefault();
-      goTo(active - 1);
+      choose(active - 1);
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      goTo(active + 1);
+      choose(active + 1);
     }
   }
 
@@ -104,10 +116,10 @@ export function HeroCarousel({ slides, slideClassName }: { slides: CarouselSlide
       <div
         ref={trackRef}
         onScroll={handleScroll}
-        aria-live={running ? "off" : "polite"}
+        aria-live={autoplay ? "off" : "polite"}
         className={cn(
           "flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain",
-          // Sin barra de scroll visible (se pasa con el dedo, las flechas o los puntitos)
+          // Sin barra de scroll visible (se pasa con el dedo, las flechas o las rayitas)
           "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
@@ -125,40 +137,52 @@ export function HeroCarousel({ slides, slideClassName }: { slides: CarouselSlide
         ))}
       </div>
 
-      {/* Flechas: solo en PC (en el celular se desliza con el dedo) */}
-      <ArrowButton side="left" label="Banner anterior" onClick={() => goTo(active - 1)} />
-      <ArrowButton side="right" label="Banner siguiente" onClick={() => goTo(active + 1)} />
+      {/* Flechas: solo en PC, aparecen al pasar el mouse (en el celular se desliza con el dedo) */}
+      <ArrowButton side="left" label="Banner anterior" onClick={() => choose(active - 1)} />
+      <ArrowButton side="right" label="Banner siguiente" onClick={() => choose(active + 1)} />
 
-      {/* Puntitos (+ pausa) abajo, sobre el banner */}
-      <div className="absolute inset-x-0 bottom-3 flex justify-center md:bottom-4">
-        <div className="flex items-center gap-1 rounded-full bg-black/35 px-1.5 py-1 backdrop-blur-sm">
-          {!reducedMotion && (
-            <button
-              type="button"
-              onClick={() => setStopped((s) => !s)}
-              aria-label={stopped ? "Reanudar el paso automático de los banners" : "Pausar el paso automático de los banners"}
-              className="flex size-7 items-center justify-center rounded-full text-white transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-            >
-              {stopped ? <Play aria-hidden className="size-3.5 fill-current" /> : <Pause aria-hidden className="size-3.5 fill-current" />}
-            </button>
-          )}
+      {/* Rayitas sobre el borde de ABAJO de la imagen, bien pegadas al borde */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-1.5 z-10 flex justify-center md:bottom-3">
+        <div className="pointer-events-auto flex items-center">
           {slides.map((slide, i) => (
             <button
               key={slide.key}
               type="button"
-              onClick={() => goTo(i)}
+              onClick={() => choose(i)}
               aria-label={`Ver banner ${i + 1} de ${count}`}
               aria-current={i === active ? "true" : undefined}
-              // 28 px para tocar cómodo; el punto visible es más chico.
-              className="group/dot flex size-7 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+              // Alto de 24 px para tocar cómodo; la rayita visible es finita.
+              className="group/dot flex h-6 items-center px-1 focus-visible:outline-none"
             >
               <span
                 aria-hidden
                 className={cn(
-                  "block h-2 rounded-full bg-white transition-all motion-reduce:transition-none",
-                  i === active ? "w-5" : "w-2 opacity-60 group-hover/dot:opacity-100",
+                  "relative block h-1 w-10 overflow-hidden rounded-full bg-white/40 transition-colors group-hover/dot:bg-white/60 md:h-[5px] md:w-16",
+                  // Contorno oscuro sutil + sombrita: se ve sobre fotos claras y oscuras.
+                  "shadow-[0_0_0_1px_rgb(0_0_0/0.18),0_1px_3px_rgb(0_0_0/0.3)]",
+                  "group-focus-visible/dot:ring-2 group-focus-visible/dot:ring-white group-focus-visible/dot:ring-offset-2 group-focus-visible/dot:ring-offset-black/40",
                 )}
-              />
+              >
+                {i === active && (
+                  <span
+                    // La clave reinicia la animación cada vez que cambia el banner.
+                    key={autoplay ? `run-${active}` : "full"}
+                    onAnimationEnd={() => goTo(active + 1)}
+                    className={cn(
+                      "absolute inset-0 origin-left rounded-full bg-white",
+                      autoplay && "animate-[carousel-progress_linear_forwards]",
+                    )}
+                    style={
+                      autoplay
+                        ? {
+                            animationDuration: `${CAROUSEL_INTERVAL_MS}ms`,
+                            animationPlayState: running ? "running" : "paused",
+                          }
+                        : undefined
+                    }
+                  />
+                )}
+              </span>
             </button>
           ))}
         </div>
@@ -175,13 +199,13 @@ function ArrowButton({ side, label, onClick }: { side: "left" | "right"; label: 
       onClick={onClick}
       aria-label={label}
       className={cn(
-        "absolute top-1/2 hidden size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-[opacity,background-color] hover:bg-white focus-visible:opacity-100 focus-visible:ring-4 focus-visible:ring-white/60 focus-visible:outline-none md:flex",
-        // Discretas hasta que se pasa el mouse por el banner
-        "opacity-70 group-hover/carousel:opacity-100",
+        "absolute top-1/2 z-10 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-foreground shadow-md transition-[opacity,background-color] hover:bg-white focus-visible:ring-4 focus-visible:ring-white/60 focus-visible:outline-none md:flex",
+        // Escondidas hasta que se pasa el mouse por el banner: la imagen queda limpia.
+        "opacity-0 group-hover/carousel:opacity-100 focus-visible:opacity-100",
         side === "left" ? "left-4" : "right-4",
       )}
     >
-      <Icon aria-hidden className="size-6" />
+      <Icon aria-hidden className="size-5" />
     </button>
   );
 }
