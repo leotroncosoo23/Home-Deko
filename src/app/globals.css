@@ -179,6 +179,19 @@
   }
 }
 
+/* ---------------------------------------------------------------------
+   Rayita del carrusel del banner (src/components/store/hero-carousel.tsx):
+   se llena en lo que dura cada banner; al terminar, pasa al siguiente.
+   --------------------------------------------------------------------- */
+@keyframes carousel-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -799,7 +812,9 @@
   animation: tema-marquee var(--duration, 30s) linear infinite;
 }
 @utility animate-tema-parade {
-  animation: tema-parade var(--parade-dur, 28s) linear 3s infinite;
+  /* Sin espera: cruza apenas carga la página. "backwards": antes del primer
+     cuadro se queda AFUERA (en el 0 %), nunca quieto sobre la pantalla. */
+  animation: tema-parade var(--parade-dur, 28s) linear 0s infinite backwards;
 }
 @utility animate-tema-hop {
   animation: tema-hop 0.7s infinite;

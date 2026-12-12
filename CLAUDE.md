@@ -440,7 +440,10 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   primero, solo `authenticated`). Las tres toman el mismo `pg_advisory_xact_lock`.
   - Tienda: `getActiveBanners()` (vigentes por `position`) → `HeroBanners`: 0 = el de Home Deko, 1 = fijo como
     siempre, 2–5 = `HeroCarousel` (`src/components/store/hero-carousel.tsx`, CSS scroll-snap sin librerías): pasa
-    cada 6 s, flechas en PC, swipe, puntitos, botón de pausa; se pausa con mouse, toque y foco de teclado; con
+    cada 6 s, swipe. Rayitas finitas pegadas al borde de abajo de la imagen (blancas con contorno oscuro sutil, para
+    cualquier foto; la actual se llena en los 6 s y al terminar la animación pasa) y en PC flechas que aparecen al
+    pasar el mouse. **Sin botón de pausa** (rama `banner-controles-abajo`, pedido de Leo, 12/12/2026): se pausa con
+    mouse, toque y foco de teclado, y elegir un banner a mano (rayita, flecha, ← →) lo detiene del todo; con
     `prefers-reduced-motion` no pasa solo. Alto fijo por CSS (12:5 en PC; 4:5 en celular salvo que ninguna
     diapositiva tenga formato de celular). Solo la 1ª imagen con prioridad. Las que no se ven son `inert`.
   - Panel: lista en el orden del carrusel con ↑ ↓; "Nuevo banner" desaparece con 5.
