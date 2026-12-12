@@ -146,33 +146,37 @@ export async function CatalogView({
       </aside>
 
       <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
-        {/* Barra de arriba de la grilla, en UNA línea:
-              celular → [Filtrar]  12 productos      [Orden ▾]
-              PC      → 12 productos                 Ordenar por [Orden ▾] */}
-        {/* flex-wrap: en un celular muy angosto, con filtros activos y muchos
-            productos, el orden baja a una segunda línea en vez de desbordar. */}
-        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2 border-b pb-3">
-          <div className="lg:hidden">
+        {/* Barra de arriba de la grilla:
+              celular → [⚙ Filtrar / Categoría y precio] [⇅ Ordenar / Destacados ▾]
+                        12 productos  (Ofertas ✕)
+              PC      → 12 productos  (Ofertas ✕)        Ordenar por [Destacados ▾]
+            En el celular los dos botones van a la par (mismo ancho y alto),
+            así nada salta de renglón según el largo de los textos. */}
+        <div className="flex flex-col gap-3 border-b pb-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:max-w-md lg:hidden">
             <MobileFilters activeCount={filterCount}>{filters("filtros-celular")}</MobileFilters>
+            {total > 0 && <SortSelect value={p.orden} hrefs={sortHrefs} variant="button" />}
           </div>
-          <p aria-live="polite" className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
-            {total === 1 ? "1 producto" : `${total} productos`}
-          </p>
-          {removeOnSaleHref && (
-            <Link
-              href={removeOnSaleHref}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-semibold text-brand outline-none hover:bg-brand-soft/70 focus-visible:ring-3 focus-visible:ring-ring/30"
-            >
-              Ofertas
-              <X aria-hidden className="size-3.5" />
-              <span className="sr-only">(quitar el filtro)</span>
-            </Link>
-          )}
-          {total > 0 && (
-            <div className="ml-auto">
-              <SortSelect value={p.orden} hrefs={sortHrefs} />
-            </div>
-          )}
+          <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-2 lg:min-h-10">
+            <p aria-live="polite" className="text-sm whitespace-nowrap text-muted-foreground tabular-nums">
+              {total === 1 ? "1 producto" : `${total} productos`}
+            </p>
+            {removeOnSaleHref && (
+              <Link
+                href={removeOnSaleHref}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-semibold text-brand outline-none hover:bg-brand-soft/70 focus-visible:ring-3 focus-visible:ring-ring/30"
+              >
+                Ofertas
+                <X aria-hidden className="size-3.5" />
+                <span className="sr-only">(quitar el filtro)</span>
+              </Link>
+            )}
+            {total > 0 && (
+              <div className="ml-auto hidden lg:block">
+                <SortSelect value={p.orden} hrefs={sortHrefs} />
+              </div>
+            )}
+          </div>
         </div>
 
         {total > 0 ? (

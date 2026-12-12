@@ -17,15 +17,16 @@ export function MobileFilters({ activeCount, children }: { activeCount: number; 
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className="inline-flex h-9 items-center gap-2 rounded-full border border-input bg-background px-3.5 text-sm font-semibold transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/20 focus-visible:outline-none">
-        <SlidersHorizontal aria-hidden className="size-4" />
-        Filtrar
-        {activeCount > 0 && (
-          <span className="flex size-5 items-center justify-center rounded-full bg-brand text-xs text-white tabular-nums">
-            {activeCount}
-            <span className="sr-only"> {activeCount === 1 ? "filtro activo" : "filtros activos"}</span>
+      {/* Par del botón "Ordenar" (SortSelect variant="button"): mismo alto y
+          dos renglones, el de abajo dice lo que hay elegido. */}
+      <SheetTrigger className="flex h-12 w-full items-center gap-2.5 rounded-xl border border-input bg-background px-3.5 text-left transition-colors hover:bg-muted active:bg-muted focus-visible:border-brand focus-visible:ring-3 focus-visible:ring-brand/15 focus-visible:outline-none">
+        <SlidersHorizontal aria-hidden className="size-4 shrink-0" />
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="text-sm font-semibold">Filtrar</span>
+          <span className={activeCount > 0 ? "truncate text-xs font-medium text-brand" : "truncate text-xs text-muted-foreground"}>
+            {activeCount === 0 ? "Categoría y precio" : activeCount === 1 ? "1 filtro activo" : `${activeCount} filtros activos`}
           </span>
-        )}
+        </span>
       </SheetTrigger>
 
       <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-3xl p-0">
