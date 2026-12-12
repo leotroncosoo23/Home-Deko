@@ -189,7 +189,7 @@ export const SEASONAL_THEMES: readonly SeasonalThemeInfo[] = [
     key: "navidad",
     name: "Navidad",
     emoji: "🎄",
-    looks: "Nieve que cae, guirnalda con bolitas del árbol, Papá Noel en trineo que cruza cada tanto y tarjetas con nieve encima y bordes escarchados.",
+    looks: "Nieve que cae, guirnalda con bolitas del árbol, Papá Noel en trineo que cruza cada tanto y tarjetas con un marco de hielo celeste cristalino y un copo en la esquina.",
     defaultMessage: "¡Feliz Navidad! Regalos para toda la casa",
     suggest: (y) => ({ startsOn: day(y, 12, 1), endsOn: day(y, 12, 25) }),
     dark: false,
