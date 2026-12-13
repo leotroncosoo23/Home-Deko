@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AlertCircle, Loader2, Lock, ShoppingBag, Store, Truck, UserRound } from "lucide-react";
+import { AlertCircle, Loader2, Lock, ShoppingBag, Store, TicketPercent, Truck, UserRound } from "lucide-react";
 import { checkCoupon, startCheckout } from "@/app/(tienda)/finalizar-compra/actions";
+import { quoteActiveCoupon } from "@/app/(tienda)/actions";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AccountDetails } from "@/lib/account-schema";
 import type { CartData, CartLine } from "@/lib/cart";
@@ -38,6 +39,7 @@ import { CouponField } from "./coupon-field";
 import { WhatsAppIcon } from "../whatsapp-icon";
 import { ErrorText, Field } from "../form-field";
 import { getCartSnapshot } from "../cart/cart-store";
+import { getActiveCoupon, setActiveCoupon } from "../cart/coupon-store";
 import { FreeShippingBar } from "../cart/free-shipping-bar";
 import { shippingCostFor } from "@/lib/shipping";
 import {
@@ -228,8 +230,22 @@ export function CheckoutForm({
   const [couponBusy, setCouponBusy] = useState(false);
   const couponsBlockedByDiscount = globalDiscount !== null && !globalDiscount.couponsAllowed;
 
+  // El descuento del cupón vale para los productos con los que se calculó.
+  // Si el carrito cambia con el checkout abierto (sumar desde el carrito, otra
+  // pestaña), se vuelve a calcular; mientras tanto no se muestra el número viejo.
+  const linesKey = lines
+    .map((l) => `${l.variantId}:${l.qty}`)
+    .sort()
+    .join(",");
+  const linesKeyRef = useRef(linesKey);
+  useEffect(() => {
+    linesKeyRef.current = linesKey;
+  });
+  const [couponLinesKey, setCouponLinesKey] = useState<string | null>(null);
+
   async function runCouponCheck(code: string, delivery: SavedCustomer["delivery"]) {
     setCouponBusy(true);
+    const checkedKey = linesKeyRef.current;
     const result = await checkCoupon({
       code,
       items: getCartSnapshot(),
@@ -243,6 +259,7 @@ export function CheckoutForm({
     }
     if (result.ok) {
       setCoupon({ code: result.code, kind: result.kind, discount: result.discount });
+      setCouponLinesKey(checkedKey);
       setCouponError(null);
       // Los cupones son solo para 1 pago.
       setPlan("single");
@@ -251,6 +268,44 @@ export function CheckoutForm({
       setCouponError(result.error);
     }
   }
+
+  // Cupón ACTIVADO desde el cartel de la fecha especial (hd_cupon): viene
+  // aplicado. Primero se pregunta si el cartel todavía lo ofrece (si no, se
+  // desactiva sin mostrar error); después, el mismo checkCoupon de siempre,
+  // que muestra el motivo si no vale (por ejemplo, el mínimo de compra).
+  const autoCouponTried = useRef(false);
+  useEffect(() => {
+    if (autoCouponTried.current) return;
+    autoCouponTried.current = true;
+    const code = getActiveCoupon();
+    if (!code || couponsBlockedByDiscount) return;
+    void (async () => {
+      const offered = await quoteActiveCoupon({ code, items: getCartSnapshot() }).catch(() => null);
+      if (offered?.status === "gone") {
+        setActiveCoupon(null);
+        return;
+      }
+      await runCouponCheck(code, values.delivery);
+    })();
+    // Solo al entrar al checkout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cambió el carrito: se recalcula el cupón aplicado. Si no había (por
+  // ejemplo, el del cartel no llegaba al mínimo), se prueba de nuevo el activado.
+  const previousLinesKey = useRef(linesKey);
+  useEffect(() => {
+    if (previousLinesKey.current === linesKey) return;
+    previousLinesKey.current = linesKey;
+    if (!lines.length || couponsBlockedByDiscount) return;
+    const code = coupon?.code ?? getActiveCoupon();
+    if (!code) return;
+    // Un ratito después: + + + seguidos = una sola consulta.
+    const t = window.setTimeout(() => void runCouponCheck(code, values.delivery), 300);
+    return () => window.clearTimeout(t);
+    // Solo cuando cambian los productos o las cantidades.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linesKey]);
 
   /** Al cambiar la entrega, el cupón se vuelve a revisar (el envío gratis depende de eso). */
   function selectDelivery(delivery: "shipping" | "pickup") {
@@ -361,7 +416,10 @@ export function CheckoutForm({
   const shipping = values.delivery === "shipping" ? shippingIfSent : 0;
   // Cupón de envío gratis: el descuento es el envío (solo con envío a domicilio).
   const freeShipping = coupon?.kind === "free_shipping" && values.delivery === "shipping";
-  const discount = coupon ? (coupon.kind === "free_shipping" ? (freeShipping ? shipping : 0) : coupon.discount) : 0;
+  // Calculado con otro carrito: no se usa hasta que llegue el nuevo cálculo.
+  const couponStale = coupon !== null && couponLinesKey !== linesKey;
+  const discount =
+    coupon && !couponStale ? (coupon.kind === "free_shipping" ? (freeShipping ? shipping : 0) : coupon.discount) : 0;
   const singleTotal = Math.max(subtotal - discount + shipping, 0);
   const installmentsTotal = planTotal(listTotals, "installments") + shipping;
   const onInstallments = choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
@@ -663,10 +721,24 @@ export function CheckoutForm({
               <dd className="tabular-nums">{formatPrice(onInstallments ? listTotals.lista : subtotal)}</dd>
             </div>
             {/* Descuento del cupón (productos). El de envío gratis se ve en la fila del envío. */}
+            {coupon && coupon.kind !== "free_shipping" && couponStale && (
+              <div className="flex justify-between gap-4 text-muted-foreground">
+                <dt className="flex items-center gap-1.5">
+                  <TicketPercent aria-hidden className="size-4" />
+                  Cupón {coupon.code}
+                </dt>
+                <dd className="flex items-center gap-1.5">
+                  <Loader2 aria-hidden className="size-3.5 animate-spin" /> Recalculando…
+                </dd>
+              </div>
+            )}
             {coupon && coupon.kind !== "free_shipping" && discount > 0 && (
-              <div className="flex justify-between gap-4">
-                <dt className="text-muted-foreground">Cupón {coupon.code}</dt>
-                <dd className="font-medium text-brand tabular-nums">− {formatPrice(discount)}</dd>
+              <div className="flex justify-between gap-4 font-semibold text-emerald-700">
+                <dt className="flex items-center gap-1.5">
+                  <TicketPercent aria-hidden className="size-4" />
+                  Cupón {coupon.code}
+                </dt>
+                <dd className="tabular-nums">− {formatPrice(discount)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-4">
@@ -729,11 +801,14 @@ export function CheckoutForm({
           ) : (
             singleAvailable && (
               <CouponField
-                applied={coupon}
+                // Mientras se recalcula, sin el "Ahorrás" viejo
+                applied={coupon && couponStale ? { ...coupon, discount: 0 } : coupon}
                 error={couponError}
                 busy={couponBusy || busy}
                 onApply={(code) => void runCouponCheck(code, values.delivery)}
                 onRemove={() => {
+                  // Quitar el cupón del cartel también lo desactiva en el carrito.
+                  if (coupon && coupon.code === getActiveCoupon()) setActiveCoupon(null);
                   setCoupon(null);
                   setCouponError(null);
                 }}

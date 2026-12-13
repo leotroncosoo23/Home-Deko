@@ -237,6 +237,8 @@ export type SeasonalThemeSetting = {
   message: string | null;
   /** Logo especial (Storage, carpeta temas/), o null = el de siempre. */
   logoPath?: string | null;
+  /** Cupón del cartel del inicio (solo en el panel), o null = sin cartel. */
+  couponId?: string | null;
 };
 
 /** Lo que necesita la tienda para dibujar el tema. */

@@ -10,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BANNERS_MAX } from "@/lib/banners";
 import { argentinaToday, themeInfo, themeStatus } from "@/lib/seasonal-themes";
-import { getAnnouncementsForAdmin, getBannersForAdmin, getSeasonalThemesForAdmin } from "./data";
+import { getAnnouncementsForAdmin, getBannersForAdmin, getCouponsForAppearance, getSeasonalThemesForAdmin } from "./data";
 import { AnnouncementsEditor } from "./_components/announcements-editor";
 import { AppearanceGate } from "./_components/appearance-gate";
 import { BannerList } from "./_components/banner-list";
@@ -50,10 +50,11 @@ export default function AppearancePage() {
 }
 
 async function Appearance() {
-  const [announcements, allBanners, themes] = await Promise.all([
+  const [announcements, allBanners, themes, coupons] = await Promise.all([
     getAnnouncementsForAdmin(),
     getBannersForAdmin(),
     getSeasonalThemesForAdmin(),
+    getCouponsForAppearance(),
   ]);
   // Los de siempre; los de las fechas especiales van dentro de cada fecha.
   const banners = allBanners.filter((b) => b.themeKey === null);
@@ -120,7 +121,7 @@ async function Appearance() {
         </div>
       )}
 
-      <SeasonalThemesEditor settings={themes} banners={themeBanners} today={today} />
+      <SeasonalThemesEditor settings={themes} banners={themeBanners} coupons={coupons} today={today} />
     </div>
   );
 }

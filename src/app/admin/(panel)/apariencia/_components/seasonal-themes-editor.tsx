@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ExternalLink, Loader2, Pencil, Plus, Sparkles, Wand2 } from "lucide-react";
+import { ExternalLink, Loader2, Pencil, Plus, Sparkles, TicketPercent, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "cn";
 import { ImageField, type ImageValue } from "@/components/admin/image-field";
@@ -10,8 +10,10 @@ import { SectionCard } from "@/components/admin/section-card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { BANNERS_MAX } from "@/lib/banners";
+import { COUPON_STATUS_LABEL, couponValueLabel } from "@/lib/coupons";
 import { formatArgentinaDay } from "@/lib/dates";
 import {
   overlappingTheme,
@@ -27,18 +29,24 @@ import {
 import { publicImageUrl } from "@/lib/storage";
 import { Field } from "../../productos/_components/field";
 import { saveSeasonalTheme } from "../actions";
-import type { AdminBanner } from "../types";
+import type { AdminBanner, ThemeCouponOption } from "../types";
 import { BannerList } from "./banner-list";
 
 /**
  * "Fechas especiales": un tema diseñado por fecha (Navidad, Black Friday,
  * Día de la Madre…). Para cada uno: prendido, desde, hasta y un mensaje
  * opcional para la franja, un logo especial (opcional) y sus banners (hasta
- * 5, en lugar de los de siempre). Se prende y se apaga solo según las fechas.
+ * 5, en lugar de los de siempre) y el cupón del cartel del inicio (opcional:
+ * los dueños lo crean en Cupones; acá se elige). Se prende y se apaga solo
+ * según las fechas.
  * "Ver cómo queda" abre el inicio con /?tema=… (no cambia nada en la tienda).
  */
 
-type Draft = { enabled: boolean; startsOn: string; endsOn: string; message: string };
+/** couponId: "" = sin cartel. */
+type Draft = { enabled: boolean; startsOn: string; endsOn: string; message: string; couponId: string };
+
+/** Valor del selector para "Sin cartel" (Base UI no acepta ""). */
+const NO_COUPON = "none";
 
 const NO_LOGO_CHANGE: ImageValue = { file: null, removed: false };
 /** Logos: el lado más largo al comprimir. 1600 px alcanza para pantallas retina (en la PC se ve de 64 px de alto). */
@@ -54,11 +62,14 @@ const STATUS_LABELS: Record<SeasonalThemeStatus, string> = {
 export function SeasonalThemesEditor({
   settings,
   banners,
+  coupons,
   today,
 }: {
   settings: SeasonalThemeSetting[] | null;
   /** Los banners de las fechas especiales (todas), en su orden. */
   banners: AdminBanner[];
+  /** Los cupones creados en Cupones, para el cartel de cada fecha. */
+  coupons: ThemeCouponOption[];
   today: string;
 }) {
   const [openKey, setOpenKey] = useState<SeasonalThemeKey | null>(null);
@@ -97,6 +108,7 @@ export function SeasonalThemesEditor({
                 key={info.key}
                 setting={s}
                 banners={banners.filter((b) => b.themeKey === info.key)}
+                coupons={coupons}
                 all={settings}
                 today={today}
                 open={openKey === info.key}
@@ -114,6 +126,7 @@ export function SeasonalThemesEditor({
 function ThemeRow({
   setting,
   banners,
+  coupons,
   all,
   today,
   open,
@@ -122,6 +135,7 @@ function ThemeRow({
 }: {
   setting: SeasonalThemeSetting;
   banners: AdminBanner[];
+  coupons: ThemeCouponOption[];
   all: SeasonalThemeSetting[];
   today: string;
   open: boolean;
@@ -131,6 +145,7 @@ function ThemeRow({
   const info = themeInfo(setting.key);
   const status = themeStatus(setting, today);
   const panelId = `tema-${setting.key}`;
+  const coupon = coupons.find((c) => c.id === setting.couponId) ?? null;
 
   return (
     <li className={cn(status === "live" && "bg-emerald-50/50")}>
@@ -144,7 +159,12 @@ function ThemeRow({
             <StatusBadge status={status} />
           </div>
           <span className="text-sm text-muted-foreground tabular-nums">
-            {[rangeText(setting), bannersText(banners.length), setting.logoPath ? "Logo propio" : null]
+            {[
+              rangeText(setting),
+              bannersText(banners.length),
+              setting.logoPath ? "Logo propio" : null,
+              coupon ? `Cupón ${coupon.code}` : null,
+            ]
               .filter(Boolean)
               .join(" · ")}
           </span>
@@ -165,7 +185,15 @@ function ThemeRow({
       </div>
       {open && (
         <div id={panelId} className="flex flex-col gap-6 border-t bg-muted/40 px-3 py-4 sm:px-4">
-          <ThemeForm id={panelId} setting={setting} all={all} today={today} onSaved={onSaved} onCancel={onToggle} />
+          <ThemeForm
+            id={panelId}
+            setting={setting}
+            coupons={coupons}
+            all={all}
+            today={today}
+            onSaved={onSaved}
+            onCancel={onToggle}
+          />
           <ThemeBanners themeKey={setting.key} banners={banners} />
         </div>
       )}
@@ -176,6 +204,7 @@ function ThemeRow({
 function ThemeForm({
   id,
   setting,
+  coupons,
   all,
   today,
   onSaved,
@@ -183,6 +212,7 @@ function ThemeForm({
 }: {
   id: string;
   setting: SeasonalThemeSetting;
+  coupons: ThemeCouponOption[];
   all: SeasonalThemeSetting[];
   today: string;
   onSaved: () => void;
@@ -195,6 +225,7 @@ function ThemeForm({
     startsOn: setting.startsOn ?? "",
     endsOn: setting.endsOn ?? "",
     message: setting.message ?? "",
+    couponId: setting.couponId ?? "",
   });
   const [logo, setLogo] = useState<ImageValue>(NO_LOGO_CHANGE);
   const [error, setError] = useState<string | null>(null);
@@ -230,6 +261,7 @@ function ThemeForm({
         formData.set("startsOn", draft.startsOn);
         formData.set("endsOn", draft.endsOn);
         formData.set("message", draft.message);
+        formData.set("couponId", draft.couponId);
         if (logo.file) formData.set("logo", logo.file);
         if (logo.removed) formData.set("removeLogo", "true");
         const result = await saveSeasonalTheme(formData);
@@ -308,6 +340,8 @@ function ThemeForm({
         />
       </Field>
 
+      <ThemeCouponField id={`${id}-cupon`} draft={draft} coupons={coupons} onChange={change} disabled={pending} />
+
       <Field
         id={`${id}-logo`}
         label="Logo de la fecha"
@@ -344,6 +378,75 @@ function ThemeForm({
         </Button>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Cupón del cartel": mientras la fecha se ve, el inicio muestra un cartel con
+ * este cupón y "Activar cupón" (src/components/store/seasonal/theme-coupon-offer.tsx).
+ * Los cupones los crean los dueños en Cupones; acá solo se elige.
+ */
+function ThemeCouponField({
+  id,
+  draft,
+  coupons,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  draft: Draft;
+  coupons: ThemeCouponOption[];
+  onChange: (patch: Partial<Draft>) => void;
+  disabled: boolean;
+}) {
+  const items = [
+    { value: NO_COUPON, label: "Sin cartel" },
+    ...coupons.map((c) => ({
+      value: c.id,
+      label: `${c.code} · ${couponValueLabel(c.kind, c.value)} · ${COUPON_STATUS_LABEL[c.status]}`,
+    })),
+  ];
+  const selected = coupons.find((c) => c.id === draft.couponId) ?? null;
+
+  return (
+    <Field
+      id={id}
+      label="Cupón del cartel"
+      optional
+      help="Mientras la fecha se ve, el inicio muestra un cartel con este cupón y el botón «Activar cupón». El cliente ve el descuento en el carrito y lo tiene aplicado al pagar."
+    >
+      <Select
+        items={items}
+        value={draft.couponId || NO_COUPON}
+        onValueChange={(value) => onChange({ couponId: !value || value === NO_COUPON ? "" : String(value) })}
+        disabled={disabled}
+      >
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {selected && selected.status !== "active" && (
+        <p className="text-sm text-amber-700">
+          Hoy este cupón está «{COUPON_STATUS_LABEL[selected.status]}»: el cartel no sale hasta que el cupón esté activo.
+        </p>
+      )}
+      {coupons.length === 0 && (
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <TicketPercent className="size-4" aria-hidden />
+          Todavía no hay cupones.{" "}
+          <Link href="/admin/cupones" className="font-medium underline underline-offset-4">
+            Crear uno en Cupones
+          </Link>
+        </p>
+      )}
+    </Field>
   );
 }
 

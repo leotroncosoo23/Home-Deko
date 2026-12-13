@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, TicketPercent, X } from "lucide-react";
+import { CircleCheck, Loader2, TicketPercent, X } from "lucide-react";
 import { COUPON_CODE_MAX, normalizeCouponCode, type AppliedCoupon } from "@/lib/coupons";
+import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ErrorText, STORE_CONTROL } from "../form-field";
 
@@ -31,12 +32,25 @@ export function CouponField({
   const showForm = !applied && (open || Boolean(error));
 
   if (applied) {
+    // Bien visible: como un ticket verde, con lo que ahorra.
+    const saving =
+      applied.kind === "free_shipping"
+        ? "Envío gratis a domicilio"
+        : applied.discount > 0
+          ? `Ahorrás ${formatPrice(applied.discount)}`
+          : null;
     return (
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
-        <span className="flex min-w-0 items-center gap-2">
-          <TicketPercent aria-hidden className="size-4 shrink-0 text-brand" />
-          <span className="truncate">
-            Cupón <span className="font-semibold">{applied.code}</span> aplicado
+      <div
+        role="status"
+        className="flex items-center justify-between gap-3 rounded-2xl border-2 border-dashed border-emerald-600/50 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-900"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <CircleCheck aria-hidden className="size-6 shrink-0 text-emerald-600" />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate">
+              Cupón <span className="font-mono font-bold tracking-wide">{applied.code}</span> aplicado
+            </span>
+            {saving && <span className="font-semibold text-emerald-700 tabular-nums">{saving}</span>}
           </span>
         </span>
         <button

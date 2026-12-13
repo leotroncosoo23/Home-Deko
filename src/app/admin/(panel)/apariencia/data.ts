@@ -5,7 +5,8 @@ import { exclusiveEndToArgentinaDay, isoToArgentinaDay } from "@/lib/dates";
 import { SEASONAL_THEME_KEYS, type SeasonalThemeSetting } from "@/lib/seasonal-themes";
 import { createClient } from "@/lib/supabase/server";
 import { IMAGE_LINK_LABEL } from "./schema";
-import type { AdminBanner, BannerStatus } from "./types";
+import type { CouponStatus } from "@/lib/coupons";
+import type { AdminBanner, BannerStatus, ThemeCouponOption } from "./types";
 
 /**
  * Banners para el panel, SIN caché (siempre el dato del momento).
@@ -130,7 +131,7 @@ export async function getSeasonalThemesForAdmin(): Promise<SeasonalThemeSetting[
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("seasonal_themes")
-    .select("key, is_enabled, starts_on, ends_on, message, logo_path");
+    .select("key, is_enabled, starts_on, ends_on, message, logo_path, coupon_id");
   if (error) {
     console.error(`[apariencia] no se pudieron leer las fechas especiales: ${error.message}`);
     return null;
@@ -146,6 +147,38 @@ export async function getSeasonalThemesForAdmin(): Promise<SeasonalThemeSetting[
       endsOn: r?.ends_on ?? null,
       message: r?.message ?? null,
       logoPath: r?.logo_path ?? null,
+      couponId: r?.coupon_id ?? null,
     };
   });
+}
+
+/**
+ * Los cupones que se pueden poner en el cartel de una fecha (todos los
+ * creados en Cupones, con su estado de hoy). Si la lectura falla, [] (el
+ * selector queda solo con "Sin cartel" y lo elegido no se pierde).
+ */
+export async function getCouponsForAppearance(): Promise<ThemeCouponOption[]> {
+  await requireAppearanceAccess();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("admin_coupons")
+    .select("id, code, kind, value, status")
+    .order("created_at", { ascending: false });
+  if (error) {
+    console.error(`[apariencia] no se pudieron leer los cupones: ${error.message}`);
+    return [];
+  }
+  return data.flatMap((c) =>
+    c.id && c.code && c.kind
+      ? [
+          {
+            id: c.id,
+            code: c.code,
+            kind: c.kind,
+            value: c.value === null ? null : Number(c.value),
+            status: (c.status ?? "paused") as CouponStatus,
+          },
+        ]
+      : [],
+  );
 }

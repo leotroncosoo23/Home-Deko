@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { syncOrderPayment } from "@/app/(tienda)/pedido/[id]/actions";
 import { replaceCart } from "../cart/cart-store";
+import { setActiveCoupon } from "../cart/coupon-store";
 import { shouldClearCartFor } from "./checkout-storage";
 
 /**
@@ -23,7 +24,11 @@ const CLEAR_WINDOW_MS = 3 * 60 * 60 * 1000;
 export function ClearCartOnApproved({ orderId, createdAt }: { orderId: string; createdAt: string }) {
   useEffect(() => {
     const recent = Date.now() - new Date(createdAt).getTime() < CLEAR_WINDOW_MS;
-    if (recent && shouldClearCartFor(orderId)) replaceCart([]);
+    if (recent && shouldClearCartFor(orderId)) {
+      replaceCart([]);
+      // El cupón del cartel ya se usó en esta compra (si no, la pastillita del inicio lo vuelve a ofrecer).
+      setActiveCoupon(null);
+    }
   }, [orderId, createdAt]);
   return null;
 }
