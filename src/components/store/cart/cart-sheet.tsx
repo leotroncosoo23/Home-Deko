@@ -14,6 +14,7 @@ import { shippingCostFor } from "@/lib/shipping";
 import { ALL_PRODUCTS_LINK, CHECKOUT_PATH, productHref } from "@/lib/store-nav";
 import { cn } from "@/lib/utils";
 import { lineDiscountTag, linePrices, PriceBlock, totalPrices } from "../price-block";
+import { ActiveCouponNote, activeCouponDiscount, useActiveCouponQuote } from "./active-coupon";
 import { getCartSnapshot, removeCartItem, replaceCart, setCartItemQty } from "./cart-store";
 import { FreeShippingBar } from "./free-shipping-bar";
 
@@ -87,6 +88,17 @@ export function CartSheet({
   const isEmpty = items.length === 0;
   const firstLoad = !isEmpty && !data && !failed;
 
+  // Cupón activado desde el cartel de la fecha especial: el servidor dice cuánto
+  // descuenta (misma cuenta que al cobrar). Con el descuento general sin cupones, nada.
+  const couponsBlocked = Boolean(data?.globalDiscount && !data.globalDiscount.couponsAllowed);
+  const couponQuote = useActiveCouponQuote({
+    enabled: open && Boolean(data) && lines.length > 0 && !couponsBlocked,
+    items,
+    onGone: (code) =>
+      setNotices((prev) => [...prev, `El cupón ${code} ya no está disponible y lo desactivamos.`]),
+  });
+  const couponDiscount = Math.min(activeCouponDiscount(couponQuote), totals.contado);
+
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent side="right" className="w-[92%] gap-0 sm:max-w-md">
@@ -139,11 +151,28 @@ export function CartSheet({
                 />
               )}
               <dl className="flex flex-col gap-1.5 text-sm">
+                {data && couponDiscount > 0 && couponQuote?.status === "ok" && (
+                  <>
+                    <div className="flex items-baseline justify-between gap-4 text-muted-foreground">
+                      <dt>Productos</dt>
+                      <dd className="tabular-nums">{formatPrice(totals.contado)}</dd>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-4 font-medium text-emerald-700">
+                      <dt>Cupón {couponQuote.code}</dt>
+                      <dd className="tabular-nums">−{formatPrice(couponDiscount)}</dd>
+                    </div>
+                  </>
+                )}
                 <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-base font-semibold">Total</dt>
+                  <dt className="text-base font-semibold">
+                    Total
+                    {couponDiscount > 0 && (
+                      <span className="block text-xs font-normal text-muted-foreground">Con tu cupón, en 1 pago</span>
+                    )}
+                  </dt>
                   <dd className="text-lg font-bold tabular-nums">
                     {data ? (
-                      formatPrice(totals.contado)
+                      formatPrice(totals.contado - couponDiscount)
                     ) : (
                       <span className="inline-block h-5 w-24 animate-pulse rounded bg-muted" />
                     )}
@@ -173,6 +202,7 @@ export function CartSheet({
                   </dd>
                 </div>
                 <p className="text-xs text-muted-foreground">Elegís cómo recibirlo al finalizar la compra.</p>
+                <ActiveCouponNote quote={couponQuote} />
                 {data?.globalDiscount && !data.globalDiscount.couponsAllowed && (
                   <p className="rounded-lg bg-brand-soft/60 px-3 py-2 text-xs text-brand-hover">
                     {globalDiscountCouponNotice(data.globalDiscount)}

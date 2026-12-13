@@ -21,6 +21,7 @@ import {
   type CouponStatus,
 } from "@/lib/coupons";
 import { formatARS } from "@/lib/format";
+import { themeInfo } from "@/lib/seasonal-themes";
 import { setCouponActive } from "../actions";
 import type { Coupon } from "../types";
 import { CouponDialog } from "./coupon-dialog";
@@ -159,6 +160,13 @@ function CouponRow({
           {coupon.code}
         </button>
         <span className="truncate text-sm text-muted-foreground">{details}</span>
+        {coupon.themeKeys.map((key) => (
+          <span key={key} className="flex">
+            <Badge className="bg-brand-soft text-brand-hover">
+              {themeInfo(key).emoji} En el cartel de {themeInfo(key).name}
+            </Badge>
+          </span>
+        ))}
         <span className="text-xs text-muted-foreground">{dates}</span>
         {coupon.overLimitUses > 0 && (
           <span className="text-xs text-amber-700">

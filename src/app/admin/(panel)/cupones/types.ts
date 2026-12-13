@@ -1,4 +1,5 @@
 import type { CouponKind, CouponStatus } from "@/lib/coupons";
+import type { SeasonalThemeKey } from "@/lib/seasonal-themes";
 
 /** Un cupón tal como lo muestra el panel (vista admin_coupons). */
 export type Coupon = {
@@ -23,6 +24,8 @@ export type Coupon = {
   /** Se usó alguna vez (aunque después se cancelara): no se borra ni cambia el código */
   everUsed: boolean;
   status: CouponStatus;
+  /** Fechas especiales en cuyo cartel del inicio está este cupón (lo elige el desarrollador en Apariencia). */
+  themeKeys: SeasonalThemeKey[];
 };
 
 export type CouponField =

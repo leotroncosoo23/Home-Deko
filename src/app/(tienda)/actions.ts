@@ -7,7 +7,10 @@ import { CART_MAX_ITEMS, CART_MAX_QTY, type CartData, type CartLine } from "@/li
 import { getPrices } from "@/lib/pricing";
 import type { BannerView } from "@/lib/banners";
 import { isSeasonalThemeKey } from "@/lib/seasonal-themes";
-import { getThemeBanners, previewVariantPrice } from "@/lib/store-data";
+import { getThemeBanners, getThemeCoupon, previewVariantPrice } from "@/lib/store-data";
+import type { CouponQuote } from "@/lib/coupons";
+import { parseActiveCouponCode, type ActiveCouponQuote } from "@/lib/theme-coupon";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getStoreSettings, globalDiscountFrom, pricingFrom, shippingFrom } from "@/lib/store-settings";
 import { publicImageUrl } from "@/lib/storage";
 import { CUSTOMER_VIEW_COOKIE, CUSTOMER_VIEW_VALUE } from "@/lib/store-viewer";
@@ -198,4 +201,71 @@ export async function getCartLines(input: unknown): Promise<CartData> {
 export async function previewThemeBanners(themeKey: unknown): Promise<BannerView[]> {
   if (!isSeasonalThemeKey(themeKey)) return [];
   return getThemeBanners(themeKey);
+}
+
+// ---------------------------------------------------------------------------
+// Cupón activado desde el cartel de la fecha especial (carrito)
+// ---------------------------------------------------------------------------
+
+const activeCouponSchema = z.object({ code: z.string().max(40), items: cartItemsSchema });
+
+/**
+ * Lo que descuenta el cupón ACTIVADO en el cartel, para el carrito. Usa la
+ * misma coupon_quote que el checkout y create_order: lo que se ve es lo que
+ * se cobra.
+ *
+ * Solo acepta el cupón que ofrece HOY el cartel (getThemeCoupon): por eso no
+ * cuenta para el límite de 10 intentos por minuto (sumar productos no puede
+ * bloquear a nadie) y no sirve para probar códigos al azar. Cualquier otro
+ * código → "gone" y el carrito lo desactiva.
+ *
+ * Sin la entrega elegida: se calcula como retiro (los descuentos de
+ * productos no dependen de la entrega); el de envío gratis, como envío.
+ */
+export async function quoteActiveCoupon(input: unknown): Promise<ActiveCouponQuote> {
+  const parsed = activeCouponSchema.safeParse(input);
+  if (!parsed.success) return { status: "error" };
+  const code = parseActiveCouponCode(parsed.data.code);
+  if (!code) return { status: "gone", code: parsed.data.code };
+
+  const offered = await getThemeCoupon();
+  if (!offered || offered.code !== code) return { status: "gone", code };
+  if (parsed.data.items.length === 0) return { status: "error" };
+
+  try {
+    const { data, error } = await createAdminClient().rpc("coupon_quote", {
+      p: {
+        coupon_code: code,
+        customer_email: null,
+        delivery_method: offered.kind === "free_shipping" ? "shipping" : "pickup",
+        items: parsed.data.items.map((i) => ({ variant_id: i.variantId, qty: i.qty })),
+      },
+    });
+    if (error || !data) throw new Error(error?.message ?? "sin datos");
+
+    const quote = data as CouponQuote;
+    if (quote.ok) return { status: "ok", code, kind: quote.kind, discount: Number(quote.discount) };
+    switch (quote.error) {
+      case "minimo":
+        return {
+          status: "minimum",
+          code,
+          missing: Number(quote.missing ?? 0),
+          minPurchase: Number(quote.min_purchase ?? 0),
+        };
+      case "sin_efecto":
+        return { status: "no_effect", code, kind: offered.kind };
+      case "solo_envio":
+      case "ya_usado":
+      case "total_cero":
+        // No pasan sin email ni con estas entregas; si pasaran, que lo explique el checkout.
+        return { status: "no_effect", code, kind: offered.kind };
+      default:
+        // pausado, vencido, agotado, no_existe, no_empezo, descuento_general
+        return { status: "gone", code };
+    }
+  } catch (e) {
+    console.error("[cupones] cupón del cartel:", e instanceof Error ? e.message : e);
+    return { status: "error" };
+  }
 }

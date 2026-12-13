@@ -1183,6 +1183,7 @@ export type Database = {
       }
       seasonal_themes: {
         Row: {
+          coupon_id: string | null
           created_at: string
           ends_on: string | null
           is_enabled: boolean
@@ -1194,6 +1195,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          coupon_id?: string | null
           created_at?: string
           ends_on?: string | null
           is_enabled?: boolean
@@ -1204,6 +1206,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          coupon_id?: string | null
           created_at?: string
           ends_on?: string | null
           is_enabled?: boolean
@@ -1213,7 +1216,22 @@ export type Database = {
           starts_on?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "seasonal_themes_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "admin_coupons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seasonal_themes_coupon_id_fkey"
+            columns: ["coupon_id"]
+            isOneToOne: false
+            referencedRelation: "coupons"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       stock_movements: {
         Row: {
@@ -2112,6 +2130,10 @@ export type Database = {
           p_tracking_url?: string
         }
         Returns: Database["public"]["Enums"]["fulfillment_status"]
+      }
+      set_seasonal_theme_coupon: {
+        Args: { p_coupon_id: string; p_key: string }
+        Returns: undefined
       }
       set_store_launch: {
         Args: { p_launch_at: string; p_launched: boolean }

@@ -1,6 +1,7 @@
 import "server-only";
 import { requireAdmin } from "@/lib/auth";
 import type { CouponKind, CouponStatus } from "@/lib/coupons";
+import { isSeasonalThemeKey, type SeasonalThemeKey } from "@/lib/seasonal-themes";
 import { createClient } from "@/lib/supabase/server";
 import type { Coupon } from "./types";
 
@@ -22,12 +23,19 @@ export async function getCoupons(): Promise<Coupon[]> {
   await requireAdmin();
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("admin_coupons")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const [{ data, error }, { data: themes }] = await Promise.all([
+    supabase.from("admin_coupons").select("*").order("created_at", { ascending: false }),
+    // Solo para la etiqueta "En el cartel de Navidad": si falla, la lista sale igual sin ella.
+    supabase.from("seasonal_themes").select("key, coupon_id").not("coupon_id", "is", null),
+  ]);
 
   if (error) throw new Error("No se pudieron cargar los cupones.");
+
+  const themesByCoupon = new Map<string, SeasonalThemeKey[]>();
+  for (const t of themes ?? []) {
+    if (!t.coupon_id || !isSeasonalThemeKey(t.key)) continue;
+    themesByCoupon.set(t.coupon_id, [...(themesByCoupon.get(t.coupon_id) ?? []), t.key]);
+  }
 
   return data
     .filter((c) => c.id && c.code && c.kind)
@@ -47,6 +55,7 @@ export async function getCoupons(): Promise<Coupon[]> {
       overLimitUses: c.over_limit_uses ?? 0,
       everUsed: c.ever_used ?? false,
       status: (c.status ?? "paused") as CouponStatus,
+      themeKeys: themesByCoupon.get(c.id!) ?? [],
     }))
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status]);
 }

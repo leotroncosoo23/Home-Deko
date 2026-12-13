@@ -513,6 +513,18 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   - Panel: cada fecha ("Editar") tiene prendido/fechas/mensaje, "Logo de la fecha" (`ImageField`, `temas/<uuid>`; al
     cambiarlo se borra el viejo) y "Banners de esta fecha" (la misma `BannerList`; "Nuevo banner para esta fecha" →
     `/admin/apariencia/banner/nuevo?fecha=navidad`).
+  - **Cartel de cupón** (rama `cartel-cupon-fecha`, `20261217000001_cartel_cupon_fecha.sql`): los DUEÑOS crean el cupón
+    en Cupones; el DESARROLLADOR lo elige en Apariencia → la fecha → "Cupón del cartel" (`seasonal_themes.coupon_id`,
+    `set_seasonal_theme_coupon(key, coupon_id)`, definer con `can_manage_appearance()`; `save_seasonal_theme` no cambió).
+    Tienda: `getThemeCoupon()` (store-data, lee `admin_coupons` con la clave del servidor; null si no hay fecha, el
+    cupón no está `active` o el descuento general no permite cupones; caché de 1 min + `STORE_THEMES_TAG`, que también
+    renuevan las acciones de Cupones) → `ThemeCouponOffer` en el inicio (`seasonal/theme-coupon-offer.tsx`): cartel a
+    los 1,5 s una vez por fecha y cupón (`hd_cartel_<fecha>_<código>`), "Activar cupón" guarda `hd_cupon`
+    (`cart/coupon-store.ts`); si lo cerró, pastilla roja abajo a la izquierda. Carrito: `quoteActiveCoupon` (misma
+    `coupon_quote`; solo acepta el cupón del cartel de HOY, por eso no gasta el límite de intentos) → fila "Cupón X −$"
+    y total en 1 pago (`cart/active-coupon.tsx`). Checkout: lo aplica solo al entrar; "Quitar" lo desactiva; se borra
+    al aprobarse una compra. Reglas y textos: `src/lib/theme-coupon.ts` (+ tests). Cupones muestra "En el cartel de
+    Navidad". En local, `THEME_COUPON_PREVIEW=CODIGO` simula el cupón del cartel (sin la base). Test SQL: `supabase/tests/cartel_cupon_fecha.sql` (rollback; no consume números ni códigos).
   - Ver un tema: `/?tema=navidad` (cualquier visitante, solo decoración en esa pestaña, con sus banners; cartel "Vista
     previa · Salir"; `?tema=no` la quita) o `THEME_PREVIEW=navidad` en `.env.local`. Textos de la tienda sin marcas
     de la CACE ("Semana Hot", "Semana Cyber").

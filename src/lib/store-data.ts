@@ -24,7 +24,8 @@ import {
   type SeasonalThemeSetting,
 } from "@/lib/seasonal-themes";
 import { publicImageUrl } from "@/lib/storage";
-import { discountPreview, priceCacheLife } from "@/lib/store-settings";
+import { discountPreview, getStoreSettings, globalDiscountFrom, priceCacheLife } from "@/lib/store-settings";
+import type { ThemeCoupon } from "@/lib/theme-coupon";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 
@@ -828,4 +829,77 @@ export async function getSeasonalThemes(): Promise<StoreSeasonalThemes> {
 /** Solo la fecha especial que se ve hoy (o null). */
 export async function getActiveSeasonalTheme(): Promise<ActiveSeasonalTheme | null> {
   return (await getSeasonalThemes()).active;
+}
+
+// ---------------------------------------------------------------------------
+// Cartel de cupón de la fecha especial (src/lib/theme-coupon.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * El cupón que ofrece HOY el cartel del inicio, o null.
+ *
+ * null si: no hay fecha especial, la fecha no tiene cupón elegido, el cupón
+ * no está "activo" (pausado, programado, vencido o agotado: admin_coupons), o
+ * hay un descuento general vigente que no permite cupones.
+ *
+ * coupons solo lo leen los admins: se lee con la clave del servidor y de acá
+ * sale solo lo que dice el cartel (código, tipo, valor, mínimo y fin).
+ *
+ * Caché: un minuto (un cupón se agota con las ventas, sin pasar por el
+ * panel) + STORE_THEMES_TAG, que renuevan Apariencia y Cupones al guardar.
+ * Si algo falla: sin cartel (nunca se tira un error dentro de "use cache").
+ *
+ * En local, THEME_COUPON_PREVIEW=CODIGO simula que ese cupón (uno que ya
+ * exista en Cupones) es el del cartel de la fecha que se ve, sin tocar la base
+ * (se ignora en producción). Para la fecha: THEME_PREVIEW=navidad.
+ */
+export async function getThemeCoupon(): Promise<ThemeCoupon | null> {
+  "use cache";
+  cacheTag(STORE_THEMES_TAG);
+  cacheLife("minutes");
+
+  const { active } = await getSeasonalThemes();
+  if (!active) return null;
+
+  const global = globalDiscountFrom(await getStoreSettings());
+  if (global && !global.couponsAllowed) return null;
+
+  try {
+    const supabase = createAdminClient();
+    const previewCode =
+      process.env.NODE_ENV === "development" ? process.env.THEME_COUPON_PREVIEW?.trim().toUpperCase() : undefined;
+
+    let couponQuery;
+    if (previewCode) {
+      couponQuery = supabase.from("admin_coupons").select("code, kind, value, min_purchase, ends_on, status").eq("code", previewCode);
+    } else {
+      const { data: theme, error } = await supabase
+        .from("seasonal_themes")
+        .select("coupon_id")
+        .eq("key", active.key)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!theme?.coupon_id) return null;
+      couponQuery = supabase
+        .from("admin_coupons")
+        .select("code, kind, value, min_purchase, ends_on, status")
+        .eq("id", theme.coupon_id);
+    }
+
+    const { data: c, error: couponError } = await couponQuery.maybeSingle();
+    if (couponError) throw new Error(couponError.message);
+    if (!c || c.status !== "active" || !c.code || !c.kind) return null;
+
+    return {
+      themeKey: active.key,
+      code: c.code,
+      kind: c.kind,
+      value: c.value === null ? null : Number(c.value),
+      minPurchase: c.min_purchase === null ? null : Number(c.min_purchase),
+      endsOn: c.ends_on,
+    };
+  } catch (e) {
+    console.warn(`[tienda] no se pudo leer el cupón del cartel: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
 }

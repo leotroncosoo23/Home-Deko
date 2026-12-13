@@ -1,4 +1,5 @@
 import type { BannerBackground, BannerKind, BannerView } from "@/lib/banners";
+import type { CouponKind, CouponStatus } from "@/lib/coupons";
 
 /**
  * Tipos compartidos entre el servidor (data.ts, actions.ts) y los
@@ -55,6 +56,15 @@ export type BannerField =
 export type ActionResult =
   | { ok: true; id: string }
   | { ok: false; error: string; fieldErrors?: Partial<Record<BannerField, string>> };
+
+/** Un cupón para elegir en "Cupón del cartel" de una fecha especial. */
+export type ThemeCouponOption = {
+  id: string;
+  code: string;
+  kind: CouponKind;
+  value: number | null;
+  status: CouponStatus;
+};
 
 export const BANNER_STATUS_LABELS: Record<BannerStatus, string> = {
   live: "Se ve ahora",

@@ -1,9 +1,10 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { couponFormSchema } from "@/lib/coupon-schema";
+import { STORE_THEMES_TAG } from "@/lib/store-cache";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult, CouponField } from "./types";
 
@@ -15,7 +16,10 @@ import type { ActionResult, CouponField } from "./types";
  *   2. No confían en el navegador: vuelven a validar todo acá.
  *   3. Escriben SOLO con las funciones de la base (save_coupon,
  *      set_coupon_active, delete_coupon), que validan is_admin() otra vez.
- *   4. Terminan con refresh() para que la lista muestre lo nuevo.
+ *   4. Terminan con refresh() para que la lista muestre lo nuevo, y
+ *      updateTag(STORE_THEMES_TAG): el cartel de cupón de una fecha especial
+ *      muestra el valor, el mínimo y la fecha del cupón (o deja de salir si
+ *      se pausa o se elimina).
  */
 
 const GENERIC = "No se pudo guardar. Intentá de nuevo en unos segundos.";
@@ -66,6 +70,7 @@ export async function saveCoupon(input: unknown): Promise<ActionResult> {
     return { ok: false, error: message };
   }
 
+  updateTag(STORE_THEMES_TAG);
   refresh();
   return { ok: true };
 }
@@ -78,6 +83,7 @@ export async function setCouponActive(id: string, active: boolean): Promise<Acti
   const { error } = await supabase.rpc("set_coupon_active", { p_id: id, p_active: active === true });
   if (error) return { ok: false, error: translate(error) };
 
+  updateTag(STORE_THEMES_TAG);
   refresh();
   return { ok: true };
 }
@@ -90,6 +96,7 @@ export async function deleteCoupon(id: string): Promise<ActionResult> {
   const { error } = await supabase.rpc("delete_coupon", { p_id: id });
   if (error) return { ok: false, error: translate(error) };
 
+  updateTag(STORE_THEMES_TAG);
   refresh();
   return { ok: true };
 }

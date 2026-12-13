@@ -352,7 +352,8 @@ const LOGO_MAX_BYTES = 1024 * 1024; // ya llega comprimido (~20–100 KB)
  * (save_seasonal_theme: HD409 con el tema que choca en `details`).
  *
  * FormData: key, enabled ("true"/"false"), startsOn, endsOn, message,
- *           logo? (archivo ya comprimido), removeLogo? ("true").
+ *           logo? (archivo ya comprimido), removeLogo? ("true"),
+ *           couponId? (id del cupón del cartel; "" = sin cartel).
  * Logo: bucket product-images, carpeta temas/, nombre al azar. Si se cambia
  * o se quita, se borra el viejo; si guardar falla, se borra lo recién subido.
  */
@@ -370,6 +371,10 @@ export async function saveSeasonalTheme(formData: FormData): Promise<{ ok: true 
   const startsOn = text("startsOn");
   const endsOn = text("endsOn");
   const message = text("message").trim().replace(/\s+/g, " ");
+  // Cupón del cartel: null = no vino en el formulario (no se toca); "" = sin cartel.
+  const couponRaw = formData.get("couponId");
+  const couponId = typeof couponRaw === "string" ? couponRaw : null;
+  if (couponId && !UUID_PATTERN.test(couponId)) return { ok: false, error: "Datos inválidos. Recargá la página." };
   if (!isSeasonalThemeKey(key) || (enabledRaw !== "true" && enabledRaw !== "false")) {
     return { ok: false, error: "Datos inválidos. Recargá la página." };
   }
@@ -396,7 +401,7 @@ export async function saveSeasonalTheme(formData: FormData): Promise<{ ok: true 
   // El logo que tiene ahora (para conservarlo o borrarlo).
   const { data: current, error: readError } = await supabase
     .from("seasonal_themes")
-    .select("logo_path")
+    .select("logo_path, coupon_id")
     .eq("key", key)
     .maybeSingle();
   if (readError) return { ok: false, error: GENERIC_ERROR };
@@ -437,6 +442,26 @@ export async function saveSeasonalTheme(formData: FormData): Promise<{ ok: true 
   }
 
   if (previousLogo && previousLogo !== logoPath) await removeImageFiles([previousLogo], "temas/");
+
+  // Cupón del cartel (función aparte: así save_seasonal_theme no cambió).
+  if (couponId !== null && (couponId || null) !== (current?.coupon_id ?? null)) {
+    const { error: couponError } = await supabase.rpc("set_seasonal_theme_coupon", {
+      p_key: key,
+      // La base acepta null (sin cartel); los tipos generados no lo reflejan.
+      p_coupon_id: (couponId || null) as string,
+    });
+    if (couponError) {
+      updateTag(STORE_THEMES_TAG);
+      refresh();
+      return {
+        ok: false,
+        error:
+          couponError.code === "HD404"
+            ? couponError.message
+            : "Se guardó la fecha, pero no el cupón del cartel. Probá de nuevo.",
+      };
+    }
+  }
 
   updateTag(STORE_THEMES_TAG);
   refresh();

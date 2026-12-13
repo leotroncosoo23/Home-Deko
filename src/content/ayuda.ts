@@ -261,6 +261,11 @@ export const GUIAS: Record<GuiaId, Guia> = {
         texto:
           "En el detalle de cada pedido (fila \"Cupón CÓDIGO\" y en el historial), en el mail de confirmación del cliente y en el aviso de pedido nuevo. Si se cancela un pedido, el uso del cupón vuelve a quedar disponible.",
       },
+      {
+        titulo: "Cupón en el cartel de una fecha especial",
+        texto:
+          "En fechas como Navidad, la tienda puede mostrar al entrar un cartel con un cupón y el botón \"Activar cupón\". El cliente lo activa, ve el descuento en el carrito y lo tiene aplicado al pagar. Para eso, creá el cupón acá como siempre (por ejemplo NAVIDAD10, 10 %, hasta el 25/12) y pedile a Leo que lo ponga en el cartel. En la lista, ese cupón lleva la etiqueta \"En el cartel de Navidad\". Si lo pausás, se vence o se agota, el cartel deja de salir solo.",
+      },
     ],
   },
 
@@ -488,6 +493,11 @@ export const GUIAS: Record<GuiaId, Guia> = {
           "Dentro de cada fecha (\"Editar\") está \"Banners de esta fecha\": tocá \"Nuevo banner para esta fecha\" y armalo igual que los de siempre (plantilla o imagen completa). No llevan fechas propias: se ven solos en los días de la fecha especial, EN LUGAR de los de siempre, y se apagan con ella. Hasta 5 por fecha, ordenados con las flechas; con \"Activo\" apagado no se ven. Si la fecha no tiene banners activos, quedan los de siempre. \"Ver cómo queda\" también muestra sus banners.",
       },
       {
+        titulo: "Cupón del cartel",
+        texto:
+          "En \"Cupón del cartel\" elegís uno de los cupones creados en Cupones. Mientras la fecha se ve, el inicio muestra un cartel con el cupón y \"Activar cupón\" (una sola vez por cliente; si lo cierra, queda un botoncito rojo abajo a la izquierda para abrirlo de nuevo). Activado, el carrito muestra cuánto descuenta y el checkout lo trae aplicado (solo en 1 pago, como todos los cupones). El texto del cartel sale del cupón: valor, compra mínima y fecha de fin. Si el cupón no está activo, o hay un descuento general que no permite cupones, el cartel no sale. \"Sin cartel\" lo quita.",
+      },
+      {
         titulo: "Logo de la fecha",
         texto:
           "En \"Logo de la fecha\" podés subir un logo especial (por ejemplo, uno navideño). Mientras la fecha se ve, reemplaza al de siempre en el encabezado, el menú y el pie de la tienda. Conviene un PNG con fondo transparente y apaisado, como el logo de siempre. \"Quitar\" vuelve al de siempre.",
@@ -635,6 +645,11 @@ export const PREGUNTAS_FRECUENTES: { pregunta: string; respuesta: string }[] = [
     pregunta: "Un cupón dice \"1 uso entró por encima del límite\". ¿Qué pasó?",
     respuesta:
       "Dos clientes pagaron casi al mismo tiempo con el último uso que quedaba. Como los dos ya habían pagado con el descuento, se les respetó a ambos y quedó anotado. No hay que hacer nada: pasa muy rara vez.",
+  },
+  {
+    pregunta: "¿Cómo muestro un cupón en un cartel para Navidad u otra fecha especial?",
+    respuesta:
+      "Creá el cupón en Cupones (por ejemplo NAVIDAD10, 10 %, hasta el 25/12) y pedile a Leo por WhatsApp que lo ponga en el cartel de la fecha. Al entrar a la tienda, los clientes ven el cartel con \"Activar cupón\": lo activan y ven el descuento en el carrito. El cupón queda con la etiqueta \"En el cartel de Navidad\" en la lista.",
   },
   {
     pregunta: "¿Un cupón se puede sumar al descuento de un producto?",
