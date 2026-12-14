@@ -619,7 +619,7 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     renglón de abajo, el contado sin oferta tachado, gris y más chico (rama `precios-rojos`).
     **"Sin interés" solo con recargo 0 %** (rama `precios-cuotas-claras`, 14/12/2026: con recargo, 6 × cuota daba más
     que el precio grande y parecía interés encubierto; además, riesgo de publicidad engañosa). Una regla:
-    `installmentsInterestFree()` en `pricing.ts`. Con recargo > 0: "en 1 pago" gris al lado del precio grande y debajo
+    `installmentsInterestFree()` en `pricing.ts`. Con recargo > 0: "en 1 pago" gris después del precio grande y del recuadro de la oferta (si no entra, baja él, no el recuadro) y debajo
     "o hasta {N} cuotas de $ {cuota} (precio de lista $ {lista})" (sin cuotas: solo "Precio de lista $ {lista}");
     carrito "o hasta {N} cuotas de $ {cuota} (total $ {lista})"; checkout "En cuotas (precio de lista)"; barra de
     beneficios "Hasta N cuotas con tarjeta". Con recargo 0: como antes, "Hasta {N} cuotas sin interés de $ {cuota}".

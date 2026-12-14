@@ -14,7 +14,7 @@ import {
  * getPrices() (src/lib/pricing.ts):
  *
  *   card     tarjeta de producto (catálogo, inicio, relacionados, búsqueda)
- *              $ 34.200 en 1 pago [-10% OFF]
+ *              $ 34.200 [-10% OFF] en 1 pago   ← sin lugar, "en 1 pago" baja de renglón
  *              ̶$̶ ̶3̶8̶.̶0̶0̶0̶
  *              o hasta 12 cuotas de $ 3.926,67 (precio de lista $ 47.120)
  *   product  página del producto: lo mismo, más grande
@@ -112,15 +112,16 @@ export function PriceBlock({
             {formatPrice(prices.contado)}
           </span>
         </span>
+        {tagText && <DiscountTag text={tagText} short={product ? null : tagShort} size={product ? "product" : "card"} />}
         {/* Con recargo, el precio grande es el de 1 pago (en cuotas sale más): se
-            aclara. Aparte del precio, para que en la tarjeta angosta pueda bajar
-            de renglón en vez de desbordar ("Desde $ 14.000" ya ocupa casi todo). */}
+            aclara. Va DESPUÉS del recuadro: si en la tarjeta angosta no entra todo
+            en un renglón, baja "en 1 pago" (gris y chico) y el recuadro rojo queda
+            pegado al precio. */}
         {!installmentsInterestFree(pricing) && (
           <span className={cn("font-medium whitespace-nowrap text-muted-foreground", product ? "text-sm" : "text-xs")}>
             en 1 pago
           </span>
         )}
-        {tagText && <DiscountTag text={tagText} short={product ? null : tagShort} size={product ? "product" : "card"} />}
       </p>
       {prices.oferta && (
         <Before amount={prices.contadoSinOferta} className={product ? "text-base md:text-lg" : "text-[13px] md:text-sm"} />
