@@ -495,7 +495,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         titulo: "Cupón del cartel",
         texto:
-          "En \"Cupón del cartel\" elegís uno de los cupones creados en Cupones. Mientras la fecha se ve, el inicio muestra un cartel con el cupón y \"Activar cupón\" (una sola vez por cliente; si lo cierra, queda un botoncito rojo abajo a la izquierda para abrirlo de nuevo). Activado, el carrito muestra cuánto descuenta y el checkout lo trae aplicado (solo en 1 pago, como todos los cupones). El texto del cartel sale del cupón: valor, compra mínima y fecha de fin. Si el cupón no está activo, o hay un descuento general que no permite cupones, el cartel no sale. \"Sin cartel\" lo quita.",
+          "En \"Cupón del cartel\" elegís uno de los cupones creados en Cupones. Mientras la fecha se ve, al entrar a la tienda (a cualquier página) aparece un cartel con el cupón y \"Activar cupón\" (una sola vez por cliente; si lo cierra, queda un botoncito abajo a la izquierda en toda la tienda, que se sacude un poco para que se vea, y lo abre de nuevo). Activado, el carrito muestra cuánto descuenta y el checkout lo trae aplicado (solo en 1 pago, como todos los cupones). El texto del cartel sale del cupón: valor, compra mínima y fecha de fin. Si el cupón no está activo, o hay un descuento general que no permite cupones, el cartel no sale. \"Sin cartel\" lo quita.",
       },
       {
         titulo: "Logo de la fecha",

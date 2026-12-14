@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseActiveCouponCode,
+  themeCouponHiddenOn,
   popupSeenStorageKey,
   themeCouponConditions,
   themeCouponDisplay,
@@ -53,6 +54,18 @@ describe("textos del cartel", () => {
     expect(themeCouponConditions({ kind: "free_shipping", minPurchase: null, endsOn: null })[0]).toBe(
       "Con envío a domicilio, pagando en 1 pago",
     );
+  });
+});
+
+describe("themeCouponHiddenOn", () => {
+  it("va en toda la tienda menos en finalizar compra y en la página del pedido", () => {
+    expect(themeCouponHiddenOn("/")).toBe(false);
+    expect(themeCouponHiddenOn("/productos/mantel")).toBe(false);
+    expect(themeCouponHiddenOn("/categorias/cocina")).toBe(false);
+    expect(themeCouponHiddenOn("/finalizar-compra")).toBe(true);
+    expect(themeCouponHiddenOn("/pedido/abc")).toBe(true);
+    expect(themeCouponHiddenOn("/pedidos-especiales")).toBe(false);
+    expect(themeCouponHiddenOn(null)).toBe(false);
   });
 });
 

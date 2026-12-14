@@ -518,9 +518,9 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     `set_seasonal_theme_coupon(key, coupon_id)`, definer con `can_manage_appearance()`; `save_seasonal_theme` no cambió).
     Tienda: `getThemeCoupon()` (store-data, lee `admin_coupons` con la clave del servidor; null si no hay fecha, el
     cupón no está `active` o el descuento general no permite cupones; caché de 1 min + `STORE_THEMES_TAG`, que también
-    renuevan las acciones de Cupones) → `ThemeCouponOffer` en el inicio (`seasonal/theme-coupon-offer.tsx`): cartel a
+    renuevan las acciones de Cupones) → `ThemeCouponOffer` en `StoreFrame` (toda la tienda menos `/finalizar-compra` y `/pedido`, `themeCouponHiddenOn`; `seasonal/theme-coupon-offer.tsx`): cartel a
     los 1,5 s una vez por fecha y cupón (`hd_cartel_<fecha>_<código>`), "Activar cupón" guarda `hd_cupon`
-    (`cart/coupon-store.ts`); si lo cerró, pastilla roja abajo a la izquierda. Carrito: `quoteActiveCoupon` (misma
+    (`cart/coupon-store.ts`); si lo cerró, pastilla abajo a la izquierda que se sacude 4 veces (`animate-coupon-nudge`). Carrito: `quoteActiveCoupon` (misma
     `coupon_quote`; solo acepta el cupón del cartel de HOY, por eso no gasta el límite de intentos) → fila "Cupón X −$"
     y total en 1 pago (`cart/active-coupon.tsx`). Checkout: lo aplica solo al entrar; "Quitar" lo desactiva; se borra
     al aprobarse una compra. Reglas y textos: `src/lib/theme-coupon.ts` (+ tests). Cupones muestra "En el cartel de

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Check, Gift } from "lucide-react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { themeInfo } from "@/lib/seasonal-themes";
@@ -9,6 +10,7 @@ import {
   themeCouponConditions,
   themeCouponDisplay,
   themeCouponHeadline,
+  themeCouponHiddenOn,
   themeCouponShort,
   type ThemeCoupon,
 } from "@/lib/theme-coupon";
@@ -17,16 +19,18 @@ import { setActiveCoupon, useActiveCoupon } from "../cart/coupon-store";
 import { COUPON_POPUP_STYLES } from "./theme-coupon-styles";
 import { useSeasonalTheme } from "./theme-context";
 
-/** Cuánto espera el cartel después de abrir el inicio (que se vea la página primero). */
+/** Cuánto espera el cartel después de abrir la página (que se vea la página primero). */
 const POPUP_DELAY_MS = 1500;
 
 /**
- * CARTEL DE CUPÓN del inicio en una fecha especial (src/lib/theme-coupon.ts).
+ * CARTEL DE CUPÓN en una fecha especial, en toda la tienda salvo finalizar
+ * compra y la página del pedido (src/lib/theme-coupon.ts).
  *
  *   - La primera vez (por fecha y cupón): el cartel, a los 1,5 s.
  *     "Activar cupón" → queda activado (hd_cupon) y lo ve en el carrito.
  *   - Si lo cerró sin activarlo: la pastillita "Activar cupón" abajo a la
  *     izquierda (WhatsApp está a la derecha), que lo vuelve a abrir.
+ *     Se sacude un poquito cada 6 s, 4 veces (animate-coupon-nudge, globals.css).
  *   - Ya activado: nada.
  *
  * El cupón lo elige el desarrollador en Apariencia y lo lee el servidor
@@ -34,7 +38,24 @@ const POPUP_DELAY_MS = 1500;
  * Accesible: diálogo con foco atrapado y Escape (Base UI); sin animación con
  * "reducir movimiento".
  */
-export function ThemeCouponOffer({ coupon: realCoupon }: { coupon: ThemeCoupon | null }) {
+export function ThemeCouponOffer({ coupon }: { coupon: ThemeCoupon | null }) {
+  if (!coupon) return null;
+  // usePathname va en <Suspense> (cacheComponents): mientras tanto, nada.
+  return (
+    <Suspense fallback={null}>
+      <OfferOnThisPage coupon={coupon} />
+    </Suspense>
+  );
+}
+
+/** En toda la tienda, menos finalizar compra y la página del pedido (themeCouponHiddenOn). */
+function OfferOnThisPage({ coupon }: { coupon: ThemeCoupon }) {
+  const pathname = usePathname();
+  if (themeCouponHiddenOn(pathname)) return null;
+  return <Offer coupon={coupon} />;
+}
+
+function Offer({ coupon: realCoupon }: { coupon: ThemeCoupon | null }) {
   const { key: visibleThemeKey, preview } = useSeasonalTheme();
   // SOLO EN LOCAL: con la vista previa de otra fecha (/?tema=black-friday) el
   // cartel toma el diseño de esa fecha, para mirarlos todos. En producción,
@@ -110,7 +131,7 @@ export function ThemeCouponOffer({ coupon: realCoupon }: { coupon: ThemeCoupon |
           onClick={() => setOpen(true)}
           aria-label={`Activar cupón: ${themeCouponShort(coupon)}`}
           className={cn(
-            "fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 inline-flex size-12 items-center justify-center gap-2 rounded-full text-sm font-semibold shadow-lg shadow-black/15 transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:bottom-6 sm:left-6 md:h-12 md:w-auto md:px-5",
+            "animate-coupon-nudge fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-40 inline-flex size-12 items-center justify-center gap-2 rounded-full text-sm font-semibold shadow-lg shadow-black/15 transition-transform hover:scale-105 focus-visible:ring-4 focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:scale-100 sm:bottom-6 sm:left-6 md:h-12 md:w-auto md:px-5",
             style.button,
           )}
         >
