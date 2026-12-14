@@ -5,6 +5,7 @@ import {
   DEFAULT_PRICING,
   getPrices,
   installmentChoices,
+  installmentsInterestFree,
   installmentValue,
   isAllowedPlan,
   listPrice,
@@ -16,6 +17,14 @@ import {
 
 const S24: PricingSettings = { listSurchargePercent: 24, installmentsEnabled: true, installmentsMax: 6 };
 const S0: PricingSettings = DEFAULT_PRICING;
+
+describe("installmentsInterestFree (se puede decir 'sin interés')", () => {
+  it("solo sin recargo: en cuotas se paga lo mismo que en 1 pago", () => {
+    expect(installmentsInterestFree({ ...S24, listSurchargePercent: 0 })).toBe(true);
+    expect(installmentsInterestFree(S24)).toBe(false);
+    expect(installmentsInterestFree({ ...S24, listSurchargePercent: 0.5 })).toBe(false);
+  });
+});
 
 describe("listPrice (contado + recargo)", () => {
   it("38.000 con 24 % → 47.120", () => {

@@ -26,6 +26,7 @@ import {
   cartTotals,
   getPrices,
   installmentChoices,
+  installmentsInterestFree,
   installmentValue,
   planTotal,
   type InstallmentCount,
@@ -698,6 +699,7 @@ export function CheckoutForm({
               singleTotal={singleTotal}
               installmentsTotal={installmentsTotal}
               couponCode={coupon?.code ?? null}
+              interestFree={installmentsInterestFree(pricing)}
               error={errors.installments}
             />
           )}
@@ -787,7 +789,7 @@ export function CheckoutForm({
             </div>
             {onInstallments && (
               <p className="-mt-1 text-right text-xs text-muted-foreground tabular-nums">
-                {installments} cuotas sin interés de{" "}
+                {installments} cuotas{installmentsInterestFree(pricing) ? " sin interés" : ""} de{" "}
                 <span className="whitespace-nowrap">{formatPrice(installmentValue(total, installments))}</span>
               </p>
             )}

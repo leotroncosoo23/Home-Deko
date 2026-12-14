@@ -88,7 +88,9 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
       total: Number(row.total),
       paymentPlan:
         row.payment_plan === "installments" && row.installments
-          ? `${row.installments} cuotas sin interés de ${formatPrice(installmentValue(Number(row.total), row.installments))}`
+          ? // Sin "sin interés": con recargo, el total en cuotas es más alto que en 1 pago
+            // (y el mail no sabe el recargo del momento de la compra).
+            `${row.installments} cuotas de ${formatPrice(installmentValue(Number(row.total), row.installments))}`
           : "1 pago",
       stockIssue: row.stock_issue,
       reviewReason: row.review_reason,

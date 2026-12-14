@@ -335,8 +335,9 @@ export function SettingsForm({ settings }: { settings: AdminSettings }) {
             <div className="flex flex-col gap-1">
               <Label htmlFor={`${ids}-installmentsEnabled`}>Cuotas sin interés</Label>
               <FieldHelp id={`${ids}-installmentsEnabled-help`} error={errors.installmentsEnabled}>
-                Muestra «hasta N cuotas sin interés de $ …» calculado sobre el precio de lista. Apagado, no
-                se muestra nada de cuotas.
+                Muestra «hasta N cuotas de $ …» calculado sobre el precio de lista. Con recargo, la tienda
+                no dice «sin interés» (en cuotas se paga más que en 1 pago) y aclara «en 1 pago» junto al
+                precio; con recargo 0 %, sí dice «sin interés». Apagado, no se muestra nada de cuotas.
               </FieldHelp>
             </div>
             <Switch

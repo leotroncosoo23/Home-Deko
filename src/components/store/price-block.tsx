@@ -1,21 +1,31 @@
 import { cn } from "cn";
 import { formatPrice } from "@/lib/format";
 import { percentOffLabel } from "@/lib/global-discount";
-import { DEFAULT_PRICING, getPrices, type Prices, type PricingSettings } from "@/lib/pricing";
+import {
+  DEFAULT_PRICING,
+  getPrices,
+  installmentsInterestFree,
+  type Prices,
+  type PricingSettings,
+} from "@/lib/pricing";
 
 /**
  * EL BLOQUE DE PRECIO de la tienda. Uno solo para todo, con los números de
  * getPrices() (src/lib/pricing.ts):
  *
  *   card     tarjeta de producto (catálogo, inicio, relacionados, búsqueda)
- *              $ 34.200 [-10% OFF]
+ *              $ 34.200 en 1 pago [-10% OFF]
  *              ̶$̶ ̶3̶8̶.̶0̶0̶0̶
- *              Precio de lista $ 47.120
- *              Hasta 12 cuotas sin interés de $ 3.926,67
+ *              o hasta 12 cuotas de $ 3.926,67 (precio de lista $ 47.120)
  *   product  página del producto: lo mismo, más grande
  *   cart     línea del carrito / resumen del checkout: contado × cantidad con
  *            el recuadro al lado y el tachado debajo. Sin segunda línea.
- *   total    debajo del total: "o hasta 6 cuotas sin interés de $ 9.920"
+ *   total    debajo del total: "o hasta 6 cuotas de $ 9.920 (total $ 59.520)"
+ *
+ * "SIN INTERÉS" solo con recargo 0 % (installmentsInterestFree): ahí cuotas y
+ * 1 pago cuestan lo mismo, no se dice "en 1 pago" y queda
+ * "Hasta 12 cuotas sin interés de $ …". Con recargo, decir "sin interés"
+ * confundía (6 × cuota daba más que el precio grande).
  *
  * El precio principal va SIEMPRE en el rojo de la marca (con o sin oferta).
  * Con oferta (del producto o descuento general):
@@ -27,10 +37,11 @@ import { DEFAULT_PRICING, getPrices, type Prices, type PricingSettings } from "@
  * Contraste: el rojo #c92728 contra el blanco da 5,5:1 (AA pide 4,5:1).
  *
  * Debajo del precio (card y product), chico y gris:
- *   - recargo > 0 → "Precio de lista $ {lista}"
- *   - cuotas prendidas → además, en su propio renglón,
- *     "Hasta {N} cuotas sin interés de $ {cuota}" (la cuota es lista / N)
+ *   - recargo > 0 y cuotas → "o hasta {N} cuotas de $ {cuota} (precio de lista $ {lista})"
+ *   - recargo > 0 sin cuotas → "Precio de lista $ {lista}"
+ *   - recargo 0 y cuotas → "Hasta {N} cuotas sin interés de $ {cuota}"
  *   - recargo 0 y cuotas apagadas → nada
+ * (la cuota es lista / N)
  * "Hasta": N es el máximo global de Configuración (el banco puede ofrecer menos).
  * Los montos nunca se cortan por la mitad (whitespace-nowrap).
  */
@@ -101,6 +112,14 @@ export function PriceBlock({
             {formatPrice(prices.contado)}
           </span>
         </span>
+        {/* Con recargo, el precio grande es el de 1 pago (en cuotas sale más): se
+            aclara. Aparte del precio, para que en la tarjeta angosta pueda bajar
+            de renglón en vez de desbordar ("Desde $ 14.000" ya ocupa casi todo). */}
+        {!installmentsInterestFree(pricing) && (
+          <span className={cn("font-medium whitespace-nowrap text-muted-foreground", product ? "text-sm" : "text-xs")}>
+            en 1 pago
+          </span>
+        )}
         {tagText && <DiscountTag text={tagText} short={product ? null : tagShort} size={product ? "product" : "card"} />}
       </p>
       {prices.oferta && (
@@ -160,11 +179,7 @@ function Before({ amount, className }: { amount: number; className?: string }) {
   );
 }
 
-/**
- * Debajo del precio: "Precio de lista $ 47.120" y/o "Hasta 12 cuotas sin interés
- * de $ 3.926,67" (un renglón cada uno), o nada. Debajo de un total: solo
- * "o hasta 6 cuotas sin interés de $ 9.920".
- */
+/** Lo que va debajo del precio o de un total (ver el comentario de arriba). */
 function SecondLine({
   prices,
   pricing,
@@ -183,11 +198,28 @@ function SecondLine({
     <span className="font-semibold whitespace-nowrap text-foreground/70">{formatPrice(n)}</span>
   );
 
+  const interestFree = installmentsInterestFree(pricing);
+
+  if (prices.cuotas && prices.valorCuota !== null && !interestFree) {
+    // Con recargo: las cuotas y lo que suman, juntas en un solo renglón, para
+    // que la cuenta cierre a la vista y nunca diga "sin interés" (en cuotas se
+    // paga más que en 1 pago). Bloques que no se parten: en la tarjeta angosta
+    // corta entre ellos, nunca dentro de un número.
+    return (
+      <p className={base}>
+        <span className="whitespace-nowrap">o hasta {prices.cuotas} cuotas</span>{" "}
+        <span className="whitespace-nowrap">de {formatPrice(prices.valorCuota)}</span>{" "}
+        <span className="whitespace-nowrap">
+          ({total ? "total" : "precio de lista"} {amount(prices.lista)})
+        </span>
+      </p>
+    );
+  }
+
   const installments =
     prices.cuotas && prices.valorCuota !== null ? (
-      // Dos bloques que no se parten: si no entra en un renglón (tarjeta angosta
-      // del celular), corta entre "Hasta 12 cuotas" y "sin interés de $ …",
-      // y nunca dentro de un número.
+      // Sin recargo (cuotas = 1 pago): "sin interés" es verdad. Dos bloques que
+      // no se parten: corta entre "Hasta 12 cuotas" y "sin interés de $ …".
       <>
         <span className="whitespace-nowrap">
           {total ? "o hasta" : "Hasta"} {prices.cuotas} cuotas
@@ -198,7 +230,8 @@ function SecondLine({
 
   if (total) return installments && <p className={base}>{installments}</p>;
 
-  const list = pricing.listSurchargePercent > 0 ? <>Precio de lista {amount(prices.lista)}</> : null;
+  // Recargo sin cuotas prendidas: solo el precio de lista.
+  const list = !interestFree ? <>Precio de lista {amount(prices.lista)}</> : null;
   if (!list && !installments) return null;
   return (
     <div className={base}>
