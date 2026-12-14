@@ -79,6 +79,17 @@ export function themeCouponDisplay(input: {
   return seen ? "pill" : "popup";
 }
 
+/**
+ * Páginas donde el cartel y la pastilla NO van: finalizar compra (el cupón
+ * ya viene aplicado ahí) y la página del pedido (la compra ya está hecha).
+ */
+const OFFER_HIDDEN_PREFIXES = ["/finalizar-compra", "/pedido"];
+
+export function themeCouponHiddenOn(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return OFFER_HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 /** Lo guardado en el navegador → código válido o null. */
 export function parseActiveCouponCode(raw: string | null | undefined): string | null {
   if (!raw) return null;

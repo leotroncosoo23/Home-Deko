@@ -358,6 +358,49 @@
   }
 }
 
+/* ---------------------------------------------------------------------
+   Pastilla "Activar cupón" (src/components/store/seasonal/theme-coupon-offer.tsx):
+   una sacudidita corta, como un regalo que se mueve, para que el que cerró
+   el cartel sin querer se dé cuenta de que está ahí. Cada 6 s, 4 veces
+   (~25 s) y después queda quieta; se frena con el mouse encima. Usa
+   rotate/translate sueltos (no transform): así no pisa el hover:scale.
+   --------------------------------------------------------------------- */
+@keyframes coupon-nudge {
+  0%,
+  16%,
+  100% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
+  3% {
+    rotate: -12deg;
+    translate: -3px 0;
+  }
+  6% {
+    rotate: 10deg;
+    translate: 3px 0;
+  }
+  9% {
+    rotate: -8deg;
+    translate: -2px 0;
+  }
+  12% {
+    rotate: 5deg;
+    translate: 1px 0;
+  }
+}
+
+@utility animate-coupon-nudge {
+  animation: coupon-nudge 6s ease-in-out 2s 4;
+  &:hover,
+  &:focus-visible {
+    animation-play-state: paused;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* =====================================================================
    FECHAS ESPECIALES (temas de temporada)
    ---------------------------------------------------------------------

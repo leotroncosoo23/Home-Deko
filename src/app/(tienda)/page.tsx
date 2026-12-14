@@ -7,14 +7,12 @@ import { ProductCard } from "@/components/store/product-card";
 import { StoreBenefits } from "@/components/store/store-benefits";
 import { HowToBuyCompact } from "@/components/store/store-highlights";
 import { SeasonalTheme } from "@/components/store/seasonal/seasonal-theme";
-import { ThemeCouponOffer } from "@/components/store/seasonal/theme-coupon-offer";
 import { ThemeHero } from "@/components/store/seasonal/theme-hero";
 import { catalogHref } from "@/lib/catalog-params";
 import {
   getActiveBanners,
   getActiveSeasonalTheme,
   getThemeBanners,
-  getThemeCoupon,
   getBestSellersStrip,
   getNewArrivals,
   getOnSaleProducts,
@@ -66,7 +64,7 @@ const STRIP_IMAGE_SIZES = "(min-width: 1440px) 320px, (min-width: 768px) 24vw, 4
  * /terminos en el pie.
  */
 export default async function TiendaHomePage() {
-  const [normalBanners, categories, settings, newArrivals, onSale, bestSellers, theme, themeCoupon] = await Promise.all([
+  const [normalBanners, categories, settings, newArrivals, onSale, bestSellers, theme] = await Promise.all([
     getActiveBanners(),
     getCategoryTree(),
     getStoreSettings(),
@@ -74,7 +72,6 @@ export default async function TiendaHomePage() {
     getOnSaleProducts(),
     getBestSellersStrip(),
     getActiveSeasonalTheme(),
-    getThemeCoupon(),
   ]);
   // Fecha especial con banners propios: van esos; si no tiene, los de siempre.
   const themeBanners = theme ? await getThemeBanners(theme.key) : [];
@@ -92,8 +89,6 @@ export default async function TiendaHomePage() {
       <h1 className="sr-only">Home Deko – Bazar, blanquería y deco en Trevelin</h1>
 
       <SeasonalTheme variant="home" />
-      {/* Cartel "Activar cupón" de la fecha especial (si eligieron un cupón en Apariencia) */}
-      <ThemeCouponOffer coupon={themeCoupon} />
 
       {/* De borde a borde de la pantalla (sin márgenes ni bordes redondeados).
           1 banner = fijo; 2 o más = carrusel. data-tema-keep: con un tema

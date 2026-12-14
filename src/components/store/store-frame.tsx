@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import { AdminBar } from "@/app/(tienda)/_components/admin-bar";
 import { SiteFooter } from "@/components/site-footer";
 import { AnnouncementBar } from "./announcement-bar";
-import { getSeasonalThemes } from "@/lib/store-data";
+import { getSeasonalThemes, getThemeCoupon } from "@/lib/store-data";
 import { CartProvider } from "./cart/cart-provider";
 import { SeasonalThemeFrame } from "./seasonal/theme-context";
+import { ThemeCouponOffer } from "./seasonal/theme-coupon-offer";
 import { ThemeFooter } from "./seasonal/theme-footer";
 import { StoreHeader } from "./store-header";
 import { WhatsAppButton } from "./whatsapp-button";
@@ -19,6 +20,8 @@ import { WhatsAppButton } from "./whatsapp-button";
  *   [página]
  *   [pie]              ← redes, información y datos del comercio (estático)
  *   [WhatsApp]         ← botón flotante
+ *   [cupón de la fecha] ← cartel "Activar cupón" y pastilla (si hay cupón elegido;
+ *                        no en finalizar compra ni en el pedido)
  *
  * Lo usan el layout de la tienda y la página "No encontramos esta página".
  *
@@ -32,7 +35,7 @@ import { WhatsAppButton } from "./whatsapp-button";
  * y catálogo) se ponen de noche en los temas oscuros.
  */
 export async function StoreFrame({ children }: { children: React.ReactNode }) {
-  const themes = await getSeasonalThemes();
+  const [themes, themeCoupon] = await Promise.all([getSeasonalThemes(), getThemeCoupon()]);
   return (
     <CartProvider>
       <SeasonalThemeFrame themes={themes} className="flex flex-1 flex-col bg-background">
@@ -47,6 +50,8 @@ export async function StoreFrame({ children }: { children: React.ReactNode }) {
         <ThemeFooter />
         <SiteFooter />
         <WhatsAppButton />
+        {/* Cartel "Activar cupón" de la fecha especial + la pastilla abajo a la izquierda */}
+        <ThemeCouponOffer coupon={themeCoupon} />
       </SeasonalThemeFrame>
     </CartProvider>
   );
