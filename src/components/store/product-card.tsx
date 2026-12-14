@@ -93,7 +93,10 @@ export function ProductCard({
             <NoPhoto />
           )}
 
-          {/* Segunda foto: aparece con un fundido al pasar el mouse. Carga diferida (lazy). */}
+          {/* Segunda foto: aparece con un fundido al pasar el mouse. Carga diferida (lazy).
+              Solo en pantallas con mouse: en el celular queda en display:none, y una
+              imagen lazy oculta así el navegador no la descarga (antes cada tarjeta
+              bajaba dos fotos aunque se viera una). */}
           {p.imageUrl && p.secondaryImageUrl && (
             <Image
               src={p.secondaryImageUrl}
@@ -101,6 +104,7 @@ export function ProductCard({
               fill
               sizes={sizes}
               className={cn(
+                "hidden [@media(hover:hover)]:block",
                 "object-cover opacity-0 transition-[opacity,transform] duration-500 ease-out group-hover:scale-[1.04] group-hover:opacity-100",
                 !p.inStock && "group-hover:opacity-60",
               )}
@@ -151,18 +155,18 @@ export function ProductBadges({ product: p }: { product: StoreProduct }) {
   return (
     <div className="flex flex-col items-start gap-1.5">
       {p.isDraft && (
-        <span className="rounded-full bg-foreground/80 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">
+        <span className="rounded-full bg-foreground/80 px-2.5 py-1 text-xs font-semibold text-white">
           Borrador
         </span>
       )}
       {!p.inStock ? (
-        <span className="rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground backdrop-blur">
+        <span className="rounded-full bg-background/90 px-2.5 py-1 text-xs font-semibold text-foreground">
           Sin stock
         </span>
       ) : (
         p.fewLeft && (
           // En una línea siempre (en las tiras del inicio la tarjeta es más angosta y se partía sobre la foto).
-          <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-brand backdrop-blur md:text-xs">
+          <span className="rounded-full bg-background/90 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-brand md:text-xs">
             ¡Últimas unidades!
           </span>
         )
