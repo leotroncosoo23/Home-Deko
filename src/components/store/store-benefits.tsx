@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CreditCard, RefreshCcw, Store, Truck } from "lucide-react";
-import type { PricingSettings } from "@/lib/pricing";
+import { installmentsInterestFree, type PricingSettings } from "@/lib/pricing";
 import { STORE_CONTAINER } from "@/lib/store-layout";
 import { cn } from "@/lib/utils";
 
@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
  * Barra de beneficios, debajo del banner del inicio.
  * Celular: 2 × 2 (nada se corta). Desde tablet: 4 en una fila.
  * Sin marcas de medios de pago. Con las cuotas prendidas (Configuración →
- * Precios), "Pago seguro con tarjeta" pasa a "N cuotas sin interés"; con el
+ * Precios), "Pago seguro con tarjeta" pasa a "N cuotas sin interés" (sin
+ * recargo) o "Hasta N cuotas con tarjeta" (con recargo); con el
  * envío gratis (Configuración → Envío), "Envíos a todo el país" pasa a
  * "Envío gratis desde $ X".
  */
@@ -31,7 +32,13 @@ export function StoreBenefits({
 }) {
   const benefits = BENEFITS.map((b) =>
     b.icon === CreditCard && pricing.installmentsEnabled
-      ? { ...b, text: `${pricing.installmentsMax} cuotas sin interés` }
+      ? {
+          ...b,
+          // "sin interés" solo si las cuotas cuestan lo mismo que 1 pago (recargo 0 %).
+          text: installmentsInterestFree(pricing)
+            ? `${pricing.installmentsMax} cuotas sin interés`
+            : `Hasta ${pricing.installmentsMax} cuotas con tarjeta`,
+        }
       : b.icon === Truck && freeShippingFrom
         ? { ...b, text: `Envío gratis desde ${freeShippingFrom}` }
         : b,

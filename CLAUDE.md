@@ -616,10 +616,14 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
     Línea 1: contado grande, SIEMPRE en el rojo de la marca (`--brand` #c92728: 5,5:1 contra el blanco, pasa AA);
     con oferta, al lado y centrado un recuadro rojo con texto blanco (esquinas de 4 px: "-10% OFF", "-20% BLACK
     FRIDAY"; en la tarjeta por debajo de 640 px "-10%"; si no entra, baja entero al renglón siguiente) y, en el
-    renglón de abajo, el contado sin oferta tachado, gris y más chico (rama `precios-rojos`). Debajo,
-    chico y gris: con recargo > 0 "Precio de lista $ {lista}" y, con cuotas, otro renglón "Hasta {N} cuotas sin interés
-    de $ {cuota}"; sin recargo ni cuotas, nada. Carrito: "Total" con el contado y, con cuotas, debajo "o hasta {N}
-    cuotas sin interés de $ {cuota}". Checkout: el selector "Forma de pago" (ver arriba). Tarjeta compacta (rama
+    renglón de abajo, el contado sin oferta tachado, gris y más chico (rama `precios-rojos`).
+    **"Sin interés" solo con recargo 0 %** (rama `precios-cuotas-claras`, 14/12/2026: con recargo, 6 × cuota daba más
+    que el precio grande y parecía interés encubierto; además, riesgo de publicidad engañosa). Una regla:
+    `installmentsInterestFree()` en `pricing.ts`. Con recargo > 0: "en 1 pago" gris después del precio grande y del recuadro de la oferta (si no entra, baja él, no el recuadro) y debajo
+    "o hasta {N} cuotas de $ {cuota} (precio de lista $ {lista})" (sin cuotas: solo "Precio de lista $ {lista}");
+    carrito "o hasta {N} cuotas de $ {cuota} (total $ {lista})"; checkout "En cuotas (precio de lista)"; barra de
+    beneficios "Hasta N cuotas con tarjeta". Con recargo 0: como antes, "Hasta {N} cuotas sin interés de $ {cuota}".
+    Mails: siempre "N cuotas de $ …". Checkout: el selector "Forma de pago" (ver arriba). Tarjeta compacta (rama
     `tarjeta-compacta`): nombre de 1 o 2 renglones sin alto fijo (la fila se alinea con el botón `mt-auto`), nombre →
     precio 4 px, precio → lista 2 px, lista → botón 8–10 px. "Precio sin
     impuestos nacionales" y JSON-LD usan el contado. El filtro de precio del catálogo es en contado, sin conversión.

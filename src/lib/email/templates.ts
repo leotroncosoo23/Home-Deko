@@ -47,7 +47,7 @@ export type EmailOrder = {
   /** Código del cupón (si se usó uno). */
   couponCode: string | null;
   total: number;
-  /** Forma de pago: "1 pago" o "6 cuotas sin interés de $ 11.986,67". */
+  /** Forma de pago: "1 pago" o "6 cuotas de $ 11.986,67". */
   paymentPlan: string;
   stockIssue: boolean;
   reviewReason: string | null;

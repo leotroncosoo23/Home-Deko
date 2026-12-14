@@ -22,7 +22,7 @@ export function whoCharges(methods: { name: string; where: string }[]): string {
  * "Forma de pago" del resumen del checkout:
  *
  *   (●) 1 pago                  $ 54.000   ← precio contado (por defecto)
- *   ( ) Cuotas sin interés      $ 71.920   ← precio de lista
+ *   ( ) En cuotas (precio de lista)  $ 71.920   ← "Cuotas sin interés" solo con recargo 0 %
  *         ( ) 3 cuotas de $ 23.973,33
  *         (●) 6 cuotas de $ 11.986,67
  *
@@ -42,6 +42,7 @@ export function PaymentPlanPicker({
   singleTotal,
   installmentsTotal,
   couponCode,
+  interestFree,
   singleNote,
   installmentsNote,
   error,
@@ -61,6 +62,8 @@ export function PaymentPlanPicker({
   installmentsTotal: number;
   /** Cupón aplicado: las cuotas no se pueden elegir. */
   couponCode: string | null;
+  /** Cuotas al mismo precio que 1 pago (recargo 0 %): recién ahí se dice "sin interés". */
+  interestFree: boolean;
   error?: string;
 }) {
   const ids = useId();
@@ -95,7 +98,7 @@ export function PaymentPlanPicker({
           checked={onInstallments}
           disabled={blocked}
           onSelect={() => onChange("installments", installments)}
-          title="Cuotas sin interés"
+          title={interestFree ? "Cuotas sin interés" : "En cuotas (precio de lista)"}
           amount={installmentsTotal}
           note={
             blocked

@@ -121,6 +121,16 @@ export function cartTotals(
   };
 }
 
+/**
+ * ¿Se puede decir "sin interés"? Solo si las cuotas cuestan lo mismo que 1 pago
+ * (recargo 0 %). Con recargo, el total en cuotas es más alto que en 1 pago y
+ * llamarlas "sin interés" confunde al cliente (y puede tomarse como publicidad
+ * engañosa): ahí se muestra "N cuotas de $ …" junto con el precio de lista.
+ */
+export function installmentsInterestFree(s: PricingSettings): boolean {
+  return !(s.listSurchargePercent > 0);
+}
+
 // ---------------------------------------------------------------------------
 // Forma de pago del checkout: 1 pago (contado) o N cuotas (lista)
 // ---------------------------------------------------------------------------
