@@ -265,6 +265,8 @@ function ImageBanner({
         <source media="(min-width: 768px)" srcSet={desktopSrcSet} />
         <img
           {...rest}
+          // Sin srcSet, el celular bajaba la versión más grande (3840 px, ~270 KB por banner).
+          srcSet={mobileSrcSet}
           alt={banner.title}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
