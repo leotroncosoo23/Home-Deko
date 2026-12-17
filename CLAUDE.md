@@ -572,7 +572,8 @@ Se construye en pasos visibles. Cada paso: rama → probar en local → merge a 
   `store_products` (borrador solo para admins; archivado o categoría oculta → 404). Galería (deslizar en celular,
   miniaturas + lupa en PC, pantalla completa), opciones en orden (un valor sin stock con lo ya elegido: tachado y
   deshabilitado), cantidad con tope `stock − lo que ya está en el carrito`, envío/retiro de Configuración, WhatsApp
-  con el producto, "Productos relacionados" y JSON-LD `Product`.
+  con el producto, "Productos relacionados" y JSON-LD `Product`. Envío y devoluciones del JSON-LD:
+  `offerPolicies()` (`src/lib/product-offer-policies.ts`); si cambia `/cambios-y-devoluciones`, cambiarlo también ahí.
 - **Precio por variante: vista `store_variants`** (`final_price` con el descuento vigente, misma regla que
   `store_products`). Es la única fuente de precios de la tienda: página de producto, carrito y checkout.
 - **Precio en 1 pago (contado) y precio de lista (cuotas)** (ramas `precios-contado` → `precios-recargo`):

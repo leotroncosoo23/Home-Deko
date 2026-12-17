@@ -7,6 +7,8 @@ import { HOME_GRID, HOME_IMAGE_SIZES, ProductCard } from "@/components/store/pro
 import { ProductPurchase } from "@/components/store/product/product-purchase";
 import { formatPrice } from "@/lib/format";
 import { getPrices, type PricingSettings } from "@/lib/pricing";
+import { offerPolicies } from "@/lib/product-offer-policies";
+import type { ShippingSettings } from "@/lib/shipping";
 import { siteUrl } from "@/lib/site-url";
 import {
   getPublishedProduct,
@@ -22,6 +24,7 @@ import {
   freeShippingFromText,
   getStoreSettings,
   pricingFrom,
+  shippingFrom,
   whatsappLink,
   type StoreSettings,
 } from "@/lib/store-settings";
@@ -117,7 +120,7 @@ async function ProductContent({ params }: Pick<PageProps<"/productos/[slug]">, "
       >
         <ProductDetails product={product} settings={settings} />
       </ProductPurchase>
-      {!card.isDraft && <ProductJsonLd product={product} pricing={pricing} />}
+      {!card.isDraft && <ProductJsonLd product={product} pricing={pricing} shipping={shippingFrom(settings)} />}
       {/* "Más vistos" del Inicio del panel (anónimo; los borradores solo los ven admins) */}
       {!card.isDraft && <ProductViewTracker productId={card.id} />}
       {category && <RelatedProducts categoryId={category.id} productId={card.id} pricing={pricing} />}
@@ -188,16 +191,25 @@ function ProductDetails({ product, settings }: { product: ProductDetail; setting
 }
 
 /**
- * Datos estructurados para Google ("Product"): nombre, fotos, precio y si
- * hay stock. Con eso Google puede mostrar el precio en el resultado.
+ * Datos estructurados para Google ("Product"): nombre, fotos, precio, si hay
+ * stock, envío y devoluciones. Con eso Google puede mostrarlos en el resultado.
  */
-function ProductJsonLd({ product, pricing }: { product: ProductDetail; pricing: PricingSettings }) {
+function ProductJsonLd({
+  product,
+  pricing,
+  shipping,
+}: {
+  product: ProductDetail;
+  pricing: PricingSettings;
+  shipping: ShippingSettings;
+}) {
   const base = siteUrl();
   if (!base) return null;
   const { card, variants } = product;
   const url = `${base}${productHref(card.slug)}`;
   // Precio CONTADO (el que se cobra: create_order cobra final_price, el mismo número)
   const prices = variants.map((v) => getPrices(v, pricing).contado);
+  const lowestPrice = prices.length ? Math.min(...prices) : getPrices(card, pricing).contado;
   const availability = card.inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock";
 
   const offers =
@@ -228,7 +240,11 @@ function ProductJsonLd({ product, pricing }: { product: ProductDetail; pricing: 
     ...(product.photos.length ? { image: product.photos.map((p) => p.url) } : {}),
     ...(product.category ? { category: product.category.name } : {}),
     url,
-    offers: { ...offers, seller: { "@type": "Organization", name: "Home Deko" } },
+    offers: {
+      ...offers,
+      seller: { "@type": "Organization", name: "Home Deko" },
+      ...offerPolicies(lowestPrice, shipping),
+    },
   };
 
   return (
