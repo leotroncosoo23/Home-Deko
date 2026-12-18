@@ -360,6 +360,9 @@ Estados vacíos: hasta que haya ventas o visitas, un mensaje claro
   - Origen: `src/lib/visit-source.ts` (utm primero; después el dominio, también `android-app://`). WhatsApp casi
     nunca manda referrer → "Directo" salvo `?utm_source=whatsapp` (explicado en la Ayuda).
   - Los números son orientativos: alguien podría inflarlos a propósito (no hay límite por IP para no guardar IPs).
+- **Velocidad: Vercel Speed Insights** (`src/components/speed-insights.tsx`, en el layout raíz). `speedInsightsUrl()`
+  (`src/lib/speed-insights.ts`, con tests) limpia la dirección antes de mandarla: sin nada después de `?` (el link de un
+  pedido lleva su clave en `?t=`), sin el id del pedido, y el panel (`/admin`) no se mide. No quitar ese filtro.
 - Conversión = pedidos ÷ visitas. "Mucho interés, pocas ventas": ≥ 20 vistas y menos de 1 venta cada 20.
 - Ayuda: guía `inicio` (id especial: su ruta es `/admin`) y 3 preguntas frecuentes. Privacidad: "sin cookies".
 

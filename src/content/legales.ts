@@ -93,7 +93,7 @@ export function privacidad(C: DatosComercio): DocumentoLegal {
   return {
     titulo: "Política de privacidad",
     resumen: `Cómo cuidamos tus datos cuando comprás o creás una cuenta en ${C.sitio}. Lo explicamos en simple: qué datos pedimos, para qué y qué podés hacer con ellos.`,
-    actualizado: "2026-11-24",
+    actualizado: "2026-12-18",
     secciones: [
       {
         id: "responsable",
@@ -217,6 +217,7 @@ export function privacidad(C: DatosComercio): DocumentoLegal {
             lista: [
               "Cookies necesarias: para mantener tu sesión iniciada y que la tienda funcione (por ejemplo, el carrito). Sin ellas el sitio no funciona bien.",
               "Medición anónima de visitas: contamos cuántas personas visitan la tienda, qué productos miran y de dónde llegan (por ejemplo, Instagram o Google). Es un contador propio, sin cookies, que no guarda tu nombre, tu email, tu dirección IP ni ningún dato que te identifique: solo suma uno al total del día.",
+              "Medición de velocidad: medimos cuánto tardan en cargar las páginas para que la tienda funcione mejor. Lo hace el servicio de alojamiento del sitio (Vercel), sin cookies, con datos técnicos como la página, el tipo de dispositivo, el navegador y el país. No le enviamos tu nombre, tu email ni los datos de tu compra.",
             ],
           },
           "No usamos cookies de publicidad ni de seguimiento de terceros. Podés borrar o bloquear las cookies desde la configuración de tu navegador, pero si bloqueás las necesarias quizás no puedas iniciar sesión o comprar.",

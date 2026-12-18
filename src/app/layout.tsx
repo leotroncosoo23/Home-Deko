@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
+import { SpeedInsights } from "@/components/speed-insights";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -68,6 +69,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* Avisos (toast): toast.success("…") desde cualquier componente */}
         <Toaster position="bottom-right" richColors closeButton />
+        {/* Velocidad real de la tienda (Vercel → Speed Insights) */}
+        <SpeedInsights />
       </body>
     </html>
   );
