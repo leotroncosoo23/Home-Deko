@@ -961,7 +961,9 @@ Los reportes del Inicio se calculan sobre esta tabla, así después suman las ve
 ## Forma de trabajo
 - **Una función por vez**: plan primero (modo plan), implementar, probar en `localhost:3000`, commit.
 - Ramas: `git checkout -b nombre-funcion` desde `main` actualizado; nunca trabajar directo en `main`.
-- Cierre de cada rama (lo hace Leo): push → Pull Request y **Merge en GitHub** → `git checkout main` → `git pull`.
+- Cierre de cada rama: el commit, el push de la rama y el Pull Request se hacen sin pedírselo a Leo. **El Merge en
+  GitHub lo hace siempre y solamente Leo** (nunca mergear ni pushear a `main`). Después del merge: `git checkout main`
+  → `git pull`.
 - Antes de crear algo grande, proponer el plan y los archivos a tocar.
 - Correr `npm test`, `npx tsc --noEmit`, `npm run lint` y `npm run build` antes de cada commit.
 - Todo texto visible en la tienda o en el panel es para los dueños o los clientes:
