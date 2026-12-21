@@ -92,3 +92,13 @@ describe("forma de pago (1 pago o cuotas)", () => {
     expect(schema.safeParse({ ...pickup, paymentPlan: "otro" }).success).toBe(false);
   });
 });
+
+describe("transferencia y cupones", () => {
+  const schema = checkoutSchemaFor(false);
+  it("la transferencia pasa sola y con un cupón (los descuentos se suman)", () => {
+    const transfer = { ...pickup, paymentPlan: "single" as const, paymentProvider: "transferencia" as const };
+    expect(schema.safeParse(transfer).success).toBe(true);
+    expect(schema.safeParse({ ...transfer, couponCode: "BIENVENIDA" }).success).toBe(true);
+    expect(schema.safeParse({ ...transfer, paymentProvider: undefined, couponCode: "BIENVENIDA" }).success).toBe(true);
+  });
+});

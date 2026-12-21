@@ -28,6 +28,7 @@ import { paymentCopy } from "@/lib/payments/config";
 import { parseProvider } from "@/lib/payments/routing";
 import { paymentPlanLabel } from "@/lib/pricing";
 import { publicImageUrl } from "@/lib/storage";
+import { discountLines } from "@/lib/transfer";
 import { getOrderDetail, type OrderDetail, type OrderEvent } from "../data";
 import {
   DELIVERY_LABELS,
@@ -43,6 +44,7 @@ import { CancelOrderButton } from "./_components/cancel-order";
 import { CopyButton } from "./_components/copy-button";
 import { NextStep, type NextStepOrder } from "./_components/next-step";
 import { PrintButtons } from "./_components/print-buttons";
+import { TransferCard } from "./_components/transfer-card";
 import { VerifyPaymentButton, VerifyProviderPaymentButton } from "./_components/verify-payment";
 import { WhatsAppButton } from "./_components/whatsapp-button";
 
@@ -85,6 +87,7 @@ async function OrderDetailContent({ id }: { id: string }) {
       pickupAddress: order.pickup_address,
       pickupHours: order.pickup_hours,
       tracking: order.tracking,
+      transfer: order.transfer?.status ?? null,
       orderUrl,
     }),
   );
@@ -161,7 +164,22 @@ async function OrderDetailContent({ id }: { id: string }) {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         {/* ----- Columna principal ----- */}
         <div className="flex min-w-0 flex-col gap-5">
-          <NextStep order={next} />
+          {order.transfer && !approved && order.fulfillment_status === "awaiting_payment" ? (
+            <TransferCard
+              orderId={order.id}
+              number={order.order_number}
+              total={formatARS(Number(order.total))}
+              transfer={{
+                ...order.transfer,
+                paidAt: order.transfer.paidAt && formatOrderDate(order.transfer.paidAt),
+                receiptAt: order.transfer.receiptAt && formatOrderDate(order.transfer.receiptAt),
+              }}
+              expiresAt={order.payment_expires_at && formatOrderDate(order.payment_expires_at)}
+              stockReserved={Boolean(order.stock_applied_at)}
+            />
+          ) : (
+            <NextStep order={next} />
+          )}
           <ItemsCard order={order} />
           <Timeline events={order.events} />
         </div>
@@ -292,6 +310,28 @@ async function OrderDetailContent({ id }: { id: string }) {
               <span className="text-muted-foreground">Forma de pago</span>
               <span className="font-medium">{paymentPlanLabel(order.payment_plan, order.installments)}</span>
             </p>
+            {order.transfer?.payerName && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Transfirió</span>
+                <span className="text-right">{order.transfer.payerName}</span>
+              </p>
+            )}
+            {order.transfer?.paidAt && (
+              <p className="flex justify-between gap-2">
+                <span className="text-muted-foreground">Fecha de la transferencia</span>
+                <span className="text-right tabular-nums">{formatOrderDate(order.transfer.paidAt)}</span>
+              </p>
+            )}
+            {order.transfer?.receipt && (
+              <a
+                href={`/admin/pedidos/${order.id}/comprobante`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex w-fit items-center gap-1 font-medium hover:underline"
+              >
+                Ver el comprobante <ExternalLink className="size-3.5" aria-hidden />
+              </a>
+            )}
             {order.paid_at && (
               <p className="flex justify-between gap-2">
                 <span className="text-muted-foreground">Fecha</span>
@@ -323,7 +363,7 @@ async function OrderDetailContent({ id }: { id: string }) {
               </p>
             )}
             <p className="flex justify-between gap-2 border-t pt-2 font-semibold">
-              <span>Total cobrado</span>
+              <span>{order.transfer && !approved ? "Total a cobrar" : "Total cobrado"}</span>
               <span className="tabular-nums">{formatARS(Number(order.total))}</span>
             </p>
             <p className="text-xs text-muted-foreground">Para devolver dinero: hacé la devolución {copy.refundHow}.</p>
@@ -438,12 +478,16 @@ function ItemsCard({ order }: { order: OrderDetail }) {
           <dt className="text-muted-foreground">Subtotal</dt>
           <dd className="tabular-nums">{formatARS(Number(order.subtotal))}</dd>
         </div>
-        {Number(order.discount_total) > 0 && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{order.coupon_code ? `Cupón ${order.coupon_code}` : "Descuento"}</dt>
-            <dd className="tabular-nums">− {formatARS(Number(order.discount_total))}</dd>
+        {discountLines({
+          total: Number(order.discount_total),
+          couponCode: order.coupon_code,
+          transfer: order.transfer,
+        }).map((d) => (
+          <div key={d.label} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{d.label}</dt>
+            <dd className="whitespace-nowrap tabular-nums">− {formatARS(d.amount)}</dd>
           </div>
-        )}
+        ))}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{DELIVERY_LABELS[order.delivery_method]}</dt>
           <dd className="tabular-nums">
@@ -453,7 +497,11 @@ function ItemsCard({ order }: { order: OrderDetail }) {
           </dd>
         </div>
         <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
-          <dt>Total en {paymentPlanLabel(order.payment_plan, order.installments)}</dt>
+          <dt>
+            {order.transfer
+              ? "Total por transferencia"
+              : `Total en ${paymentPlanLabel(order.payment_plan, order.installments)}`}
+          </dt>
           <dd className="tabular-nums">{formatARS(Number(order.total))}</dd>
         </div>
       </dl>
@@ -482,7 +530,7 @@ function Timeline({ events }: { events: OrderEvent[] }) {
               <span
                 className={cn(
                   "relative mt-1.5 size-2.75 shrink-0 rounded-full border-2 border-card",
-                  e.kind === "email_failed" || e.kind === "needs_review"
+                  e.kind === "email_failed" || e.kind === "needs_review" || e.kind === "transfer_receipt"
                     ? "bg-amber-500"
                     : e.kind === "cancelled"
                       ? "bg-brand"
@@ -496,7 +544,7 @@ function Timeline({ events }: { events: OrderEvent[] }) {
                 <p className="font-medium">{eventTitle(e)}</p>
                 {e.note && <p className="text-muted-foreground">{e.note}</p>}
                 <p className="text-xs text-muted-foreground tabular-nums">
-                  {formatOrderDate(e.createdAt)} · {e.actor ?? (e.kind.startsWith("email") ? "Automático" : "La tienda")}
+                  {formatOrderDate(e.createdAt)} · {e.actor ?? (e.kind.startsWith("email") || e.kind === "transfer_expired" ? "Automático" : "La tienda")}
                 </p>
               </div>
             </li>

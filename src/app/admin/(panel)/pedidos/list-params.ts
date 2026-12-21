@@ -10,6 +10,9 @@ export const PAGE_SIZE = 50;
 
 /** Pestañas, en el orden en que se despacha un pedido. */
 export const TABS = {
+  // Estas dos aparecen solo si hay transferencias sin confirmar
+  transferencias: "Transferencias por confirmar",
+  esperando: "Esperando transferencia",
   preparar: "Para preparar",
   preparando: "Preparando",
   enviados: "Enviados",

@@ -17,14 +17,15 @@ import {
   paymentCopy,
 } from "@/lib/payments/config";
 import { isTestCredentials } from "@/lib/mercadopago";
-import { availablePlans, providersFor, type PaymentPlan } from "@/lib/payments/routing";
+import { canPay, providersFor, type PaymentPlan } from "@/lib/payments/routing";
 import { siteUrl } from "@/lib/site-url";
-import { getSettingsForAdmin } from "./data";
+import { getSettingsForAdmin, getTransferAccount } from "./data";
 import { missingForLaunch } from "./schema";
 import type { AdminSettings } from "./types";
 import { LaunchCard } from "./_components/launch-card";
 import { PaymentsCard, type PaymentsStatus } from "./_components/payments-card";
 import { SettingsForm } from "./_components/settings-form";
+import { TransferCard } from "./_components/transfer-card";
 
 const section = getNavItem("/admin/configuracion");
 
@@ -63,6 +64,9 @@ async function Settings() {
     installmentsMpFallback,
     naveSingleEnabled,
     naveInstallmentsEnabled,
+    transferEnabled,
+    transferDiscountPercent,
+    transferReserveMinutes,
     ...formSettings
   } = settings;
   /* eslint-enable @typescript-eslint/no-unused-vars */
@@ -79,6 +83,16 @@ async function Settings() {
         />
       )}
       <SettingsForm key={JSON.stringify(formSettings)} settings={settings} />
+      {developer && (
+        <TransferCard
+          initial={{
+            enabled: transferEnabled,
+            discountPercent: transferDiscountPercent,
+            reserveMinutes: transferReserveMinutes,
+            ...(await getTransferAccount()),
+          }}
+        />
+      )}
       {developer && <PaymentsCard status={paymentsStatus(settings)} />}
     </div>
   );
@@ -90,11 +104,15 @@ async function launchPaymentsCheck(settings: AdminSettings) {
   const name = (plan: PaymentPlan) => joinOr(providersFor(plan, availability).map((p) => paymentCopy(p).name));
   const single = name("single");
   const installments = name("installments");
-  const summary = [single && `1 pago con ${single}`, installments && `cuotas con ${installments}`]
+  const summary = [
+    single && `1 pago con ${single}`,
+    installments && `cuotas con ${installments}`,
+    availability.transfer && "transferencia",
+  ]
     .filter(Boolean)
     .join(" · ");
   const testCredentials = mercadoPagoConfigured() ? await isTestCredentials().catch(() => false) : false;
-  return { ready: availablePlans(availability).length > 0, summary, testCredentials };
+  return { ready: canPay(availability), summary, testCredentials };
 }
 
 /** Para la tarjeta del desarrollador: solo sí/no y nombres de variables, nunca valores. */

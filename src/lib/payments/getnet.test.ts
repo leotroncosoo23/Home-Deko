@@ -68,6 +68,7 @@ describe("config", () => {
         installmentsMpFallback: false,
         naveSingleEnabled: true,
         naveInstallmentsEnabled: false,
+        transferEnabled: true,
       }),
     ).toEqual({
       mercadopago: true,
@@ -78,6 +79,7 @@ describe("config", () => {
       naveSingle: true,
       naveInstallments: false,
       installmentsEnabled: true,
+      transfer: true,
     });
   });
 

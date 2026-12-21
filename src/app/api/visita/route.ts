@@ -1,5 +1,7 @@
+import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
+import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { classifyVisitSource } from "@/lib/visit-source";
@@ -64,6 +66,10 @@ export async function POST(request: Request) {
         } else {
           await supabase.rpc("track_product_view", { p_product_id: body.pid });
         }
+        // De paso: devuelve al stock lo reservado por transferencias que
+        // vencieron (no hay tarea programada; con las visitas alcanza).
+        const { data: released } = await supabase.rpc("release_expired_transfers");
+        if (released) revalidateTag(STORE_PRODUCTS_TAG, { expire: 0 });
       } catch {
         // Sin conexión o la base no responde: esta visita no se cuenta. No pasa nada.
       }

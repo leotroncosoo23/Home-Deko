@@ -34,7 +34,7 @@ export const STORE_SETTINGS_TAG = "store-settings";
 
 /** Columnas que se pueden leer desde la tienda (ver el grant en la migración). */
 export const STORE_SETTINGS_COLUMNS =
-  "id, is_launched, launch_at, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount, free_shipping_enabled, free_shipping_min";
+  "id, is_launched, launch_at, whatsapp, instagram, tiktok, shipping_cost, store_address, store_hours, exchange_days, business_name, cuit, contact_email, dispatch_time, show_price_without_taxes, national_tax_percent, list_surcharge_percent, installments_enabled, installments_max, installments_mp_fallback, nave_single_enabled, nave_installments_enabled, global_discount_enabled, global_discount_percent, global_discount_label, global_discount_starts_on, global_discount_ends_on, coupons_during_global_discount, free_shipping_enabled, free_shipping_min, transfer_enabled, transfer_discount_percent, transfer_reserve_minutes";
 
 export type StoreSettings = {
   id: string;
@@ -78,6 +78,10 @@ export type StoreSettings = {
   /** Naranja X para 1 pago / para cuotas (solo lo cambia el desarrollador). */
   naveSingleEnabled: boolean;
   naveInstallmentsEnabled: boolean;
+  /** Transferencia (solo la cambia el desarrollador). Los datos de la cuenta NO están acá: tabla privada transfer_account. */
+  transferEnabled: boolean;
+  transferDiscountPercent: number;
+  transferReserveMinutes: number;
   /** Descuento general (Configuración → Precios). Ver src/lib/global-discount.ts. */
   globalDiscount: GlobalDiscountSettings;
 };
@@ -113,6 +117,9 @@ type Row = {
   coupons_during_global_discount: boolean;
   free_shipping_enabled: boolean;
   free_shipping_min: number;
+  transfer_enabled: boolean;
+  transfer_discount_percent: number;
+  transfer_reserve_minutes: number;
 };
 
 /** Fila de la base → objeto que usa la app (también lo usa el panel). */
@@ -143,6 +150,9 @@ export function mapStoreSettings(row: Row): StoreSettings {
     installmentsMpFallback: row.installments_mp_fallback,
     naveSingleEnabled: row.nave_single_enabled,
     naveInstallmentsEnabled: row.nave_installments_enabled,
+    transferEnabled: row.transfer_enabled,
+    transferDiscountPercent: Number(row.transfer_discount_percent),
+    transferReserveMinutes: Number(row.transfer_reserve_minutes),
     globalDiscount: {
       enabled: row.global_discount_enabled,
       percent: Number(row.global_discount_percent),
@@ -191,13 +201,15 @@ export function toInstallmentCount(n: number): InstallmentCount {
  */
 export function pricingFrom(s: StoreSettings): PricingSettings {
   const preview = pricingPreview();
-  if (preview) return preview;
+  const transferPercent = s.transferEnabled && s.transferDiscountPercent > 0 ? s.transferDiscountPercent : null;
+  if (preview) return { ...preview, transferPercent };
   return {
     listSurchargePercent: s.listSurchargePercent,
     // Las cuotas se anuncian solo si alguien las puede cobrar (Getnet,
     // Mercado Pago con su interruptor o Naranja X): ver src/lib/payments/routing.ts.
     installmentsEnabled: s.installmentsEnabled && providerFor("installments", paymentAvailability(s)) !== null,
     installmentsMax: s.installmentsMax,
+    transferPercent,
   };
 }
 
@@ -296,6 +308,7 @@ export function datosComercio(s: StoreSettings): DatosComercio {
     despacho: s.dispatchTime.trim(),
     // Quién procesa los pagos: los medios que la tienda usa hoy ("Mercado Pago o Getnet"…).
     procesador: processorNames(paymentAvailability(s)),
+    transferencia: s.transferEnabled ? { descuento: s.transferDiscountPercent } : null,
   };
 }
 
@@ -321,6 +334,8 @@ export type DatosTienda = {
   tiktok: { usuario: string; href: string } | null;
   /** Quién procesa los pagos: "Mercado Pago", "Mercado Pago o Getnet", "Mercado Pago, Getnet o Naranja X"… */
   procesador: string;
+  /** Transferencia con su % de descuento (0 = sin descuento), o null si no se ofrece. */
+  transferencia: { descuento: number } | null;
   /** Frase sobre 1 pago y cuotas (paymentMethodsSentence()). */
   cuotas: string;
 };
@@ -335,6 +350,7 @@ export function datosTienda(s: StoreSettings, mensajeWhatsApp?: string): DatosTi
     horarios: s.storeHours.trim() || null,
     cambiosDias: s.exchangeDays,
     procesador: processorNames(paymentAvailability(s)),
+    transferencia: s.transferEnabled ? { descuento: s.transferDiscountPercent } : null,
     cuotas: paymentMethodsSentence(),
     email: s.contactEmail.trim() || null,
     whatsapp: whatsapp ? { numero: formatWhatsApp(s.whatsapp), href: whatsapp } : null,

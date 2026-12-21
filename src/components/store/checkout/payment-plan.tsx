@@ -45,6 +45,7 @@ export function PaymentPlanPicker({
   interestFree,
   singleNote,
   installmentsNote,
+  transfer,
   error,
 }: {
   /** 3/6/9/12 hasta el máximo de Configuración (installmentChoices). */
@@ -60,6 +61,8 @@ export function PaymentPlanPicker({
   singleTotal: number;
   /** Total en cuotas: lista de los productos + envío. */
   installmentsTotal: number;
+  /** Transferencia, con su descuento (null = no se ofrece). Se suma al cupón. */
+  transfer: { selected: boolean; total: number; percent: number; note: string; onSelect: () => void } | null;
   /** Cupón aplicado: las cuotas no se pueden elegir. */
   couponCode: string | null;
   /** Cuotas al mismo precio que 1 pago (recargo 0 %): recién ahí se dice "sin interés". */
@@ -69,7 +72,8 @@ export function PaymentPlanPicker({
   const ids = useId();
   const singleAvailable = singleNote !== null;
   const blocked = couponCode !== null && singleAvailable;
-  const onInstallments = (plan === "installments" || !singleAvailable) && !blocked;
+  const byTransfer = transfer?.selected ?? false;
+  const onInstallments = !byTransfer && (plan === "installments" || !singleAvailable) && !blocked;
 
   return (
     // La línea de arriba va en un div: en un <fieldset> con borde, el <legend> queda cortado por la línea.
@@ -85,7 +89,7 @@ export function PaymentPlanPicker({
         {singleAvailable && (
           <PlanOption
             name={`${ids}-plan`}
-            checked={!onInstallments}
+            checked={!onInstallments && !byTransfer}
             onSelect={() => onChange("single", installments)}
             title="1 pago"
             amount={singleTotal}
@@ -93,6 +97,19 @@ export function PaymentPlanPicker({
           />
         )}
 
+        {transfer && (
+          <PlanOption
+            name={`${ids}-plan`}
+            checked={byTransfer}
+            onSelect={transfer.onSelect}
+            title="Transferencia"
+            badge={transfer.percent > 0 ? `${transfer.percent}% OFF` : undefined}
+            amount={transfer.total}
+            note={transfer.note}
+          />
+        )}
+
+        {choices.length > 0 && (
         <PlanOption
           name={`${ids}-plan`}
           checked={onInstallments}
@@ -136,6 +153,7 @@ export function PaymentPlanPicker({
             </div>
           )}
         </PlanOption>
+        )}
 
         {error && <ErrorText id={`${ids}-error`}>{error}</ErrorText>}
       </fieldset>
@@ -232,6 +250,7 @@ function PlanOption({
   disabled = false,
   onSelect,
   title,
+  badge,
   amount,
   note,
   children,
@@ -241,6 +260,8 @@ function PlanOption({
   disabled?: boolean;
   onSelect: () => void;
   title: string;
+  /** Pastilla al lado del título ("10% OFF"). */
+  badge?: string;
   amount: number;
   note?: string | null;
   children?: React.ReactNode;
@@ -272,7 +293,14 @@ function PlanOption({
         />
         <Dot checked={checked} />
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
-          <span className="font-semibold">{title}</span>
+          <span className="font-semibold">
+            {title}
+            {badge && (
+              <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-800">
+                {badge}
+              </span>
+            )}
+          </span>
           <span className="font-semibold whitespace-nowrap tabular-nums">{formatPrice(amount)}</span>
         </span>
       </label>

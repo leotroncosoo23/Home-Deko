@@ -60,6 +60,9 @@ export const EVENT_LABELS: Record<OrderEventKind, string> = {
   cancelled: "Pedido cancelado",
   stock_returned: "Volvió el stock",
   issue_resolved: "Aviso resuelto",
+  transfer_receipt: "Llegó el comprobante de la transferencia",
+  transfer_rejected: "Se pidió otro comprobante",
+  transfer_expired: "Venció el tiempo para transferir",
   email_sent: "Mail enviado",
   email_failed: "Mail no enviado",
 };

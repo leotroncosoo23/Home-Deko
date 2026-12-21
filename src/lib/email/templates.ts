@@ -1,6 +1,7 @@
 import "server-only";
 import type { Tracking } from "@/lib/carriers";
 import { firstNameOf, formatPrice } from "@/lib/format";
+import { discountLines } from "@/lib/transfer";
 
 /**
  * Plantillas de los mails de pedidos y del Botón de arrepentimiento.
@@ -47,7 +48,9 @@ export type EmailOrder = {
   /** Código del cupón (si se usó uno). */
   couponCode: string | null;
   total: number;
-  /** Forma de pago: "1 pago" o "6 cuotas de $ 11.986,67". */
+  /** Pago por transferencia (null con los demás medios). */
+  transfer?: EmailTransfer | null;
+  /** Forma de pago: "1 pago", "Transferencia" o "6 cuotas de $ 11.986,67". */
   paymentPlan: string;
   stockIssue: boolean;
   reviewReason: string | null;
@@ -164,9 +167,9 @@ ${dot}
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>${cells}</tr></table>`;
 }
 
-/** "Cupón BIENVENIDA" (o "Descuento" si no hay código). */
-function discountLabel(o: EmailOrder): string {
-  return o.couponCode ? `Cupón ${o.couponCode}` : "Descuento";
+/** "Cupón BIENVENIDA" y/o "Descuento por transferencia (10%)", con su monto. */
+function discounts(o: EmailOrder) {
+  return discountLines({ total: o.discount, couponCode: o.couponCode, transfer: o.transfer ?? null });
 }
 
 /** Productos con su foto y, debajo, los totales en un recuadro (total destacado en rojo). */
@@ -196,7 +199,9 @@ ${esc(i.name)}${i.variant ? `<br><span style="color:${MUTED};">${esc(i.variant)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;background:${PAPER};border-radius:14px;"><tr><td style="padding:14px 18px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
 ${row("Subtotal", formatPrice(o.subtotal))}
-${o.discount > 0 ? row(discountLabel(o), `− ${formatPrice(o.discount)}`, true) : ""}
+${discounts(o)
+  .map((d) => row(d.label, `− ${formatPrice(d.amount)}`, true))
+  .join("")}
 ${row(o.pickup ? "Retiro en el local" : "Envío a domicilio", shippingFree ? "Gratis" : formatPrice(o.shippingCost), shippingFree)}
 <tr><td colspan="2" style="padding:8px 0 0;border-top:1px solid ${LINE};font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr>
@@ -279,7 +284,7 @@ ${footerLinks ? `<p style="margin:0;${FONT}font-size:12px;line-height:18px;color
 function textItems(o: EmailOrder): string {
   return [
     ...o.items.map((i) => `- ${i.name}${i.variant ? ` (${i.variant})` : ""} × ${i.quantity}: ${formatPrice(i.lineTotal)}`),
-    ...(o.discount > 0 ? [`${discountLabel(o)}: − ${formatPrice(o.discount)}`] : []),
+    ...discounts(o).map((d) => `${d.label}: − ${formatPrice(d.amount)}`),
     `Total: ${formatPrice(o.total)}`,
     `Forma de pago: ${o.paymentPlan}`,
   ].join("\n");
@@ -432,6 +437,189 @@ export function newOrderOwnersEmail(o: EmailOrder, links: EmailLinks): RenderedE
     textItems(o),
     textDelivery(o),
     links.panelUrl ? `Ver en el panel: ${links.panelUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+// ---------------------------------------------------------------------------
+// PAGO POR TRANSFERENCIA
+// ---------------------------------------------------------------------------
+
+export type EmailTransfer = {
+  holder: string;
+  taxId: string;
+  bank: string;
+  alias: string;
+  cbu: string;
+  percent: number;
+  /** Lo que descontó la transferencia (el resto del descuento es del cupón). */
+  amount: number;
+  /** "1 hora": cuánto se guardan los productos. */
+  reserve: string;
+  /** Lo que mandó el cliente con el comprobante (null antes de mandarlo). */
+  payerName: string | null;
+  /** "21/12/2026, 18:30" */
+  paidAt: string | null;
+  receiptAt: string | null;
+  operation: string | null;
+  rejectReason: string | null;
+};
+
+const pair = (label: string, value: string) => line(`<span style="color:${MUTED};">${esc(label)}:</span> <strong>${esc(value)}</strong>`);
+
+function accountRows(t: EmailTransfer): [string, string][] {
+  return (
+    [
+      ["Alias", t.alias],
+      ["CBU / CVU", t.cbu],
+      ["Titular", t.holder],
+      ["CUIT / CUIL", t.taxId],
+      ["Banco", t.bank],
+    ] as [string, string][]
+  ).filter(([, v]) => v !== "");
+}
+
+function receiptRows(o: EmailOrder, t: EmailTransfer): [string, string][] {
+  return (
+    [
+      ["Monto a encontrar", formatPrice(o.total)],
+      ["A nombre de", t.payerName ?? ""],
+      ["Fecha y hora de la transferencia", t.paidAt ?? ""],
+      ["N.º de operación", t.operation ?? ""],
+      ["Comprobante recibido", t.receiptAt ?? ""],
+    ] as [string, string][]
+  ).filter(([, v]) => v !== "");
+}
+
+const textRows = (rows: [string, string][]) => rows.map(([k, v]) => `${k}: ${v}`).join("\n");
+
+/** Al cliente, apenas hace el pedido: a dónde transferir y dónde subir el comprobante. */
+export function transferPendingEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
+  const t = o.transfer!;
+  const subject = `Datos para transferir · Pedido #${o.number}`;
+  const intro = `Transferí ${formatPrice(o.total)} y subí el comprobante en la página de tu pedido. Te guardamos los productos por ${t.reserve}.`;
+  const html = layout(
+    links,
+    intro,
+    hero({ pill: `Pedido #${o.number}`, title: "Te falta un paso", text: esc(intro) }) +
+      box("Datos de la cuenta", pair("Monto exacto", formatPrice(o.total)) + accountRows(t).map(([k, v]) => pair(k, v)).join("")) +
+      (links.orderUrl ? button(links.orderUrl, "Subir el comprobante") : "") +
+      p("Sin el comprobante no podemos confirmar tu compra.", true) +
+      section("Tu pedido") +
+      itemsTable(o) +
+      deliveryBox(o) +
+      contactBox(links),
+  );
+  const text = [
+    intro,
+    `Monto exacto: ${formatPrice(o.total)}\n${textRows(accountRows(t))}`,
+    links.orderUrl ? `Subir el comprobante: ${links.orderUrl}` : "",
+    textItems(o),
+    textDelivery(o),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+/** Al cliente: llegó el comprobante, falta que lo verifiquemos. */
+export function transferReceivedEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
+  const t = o.transfer!;
+  const subject = `Recibimos tu comprobante · Pedido #${o.number}`;
+  const intro = "Vamos a verificar que la transferencia haya entrado en la cuenta y te avisamos por mail apenas esté confirmada.";
+  const html = layout(
+    links,
+    intro,
+    hero({ pill: `Pedido #${o.number}`, title: "Recibimos tu comprobante", text: esc(intro) }) +
+      box("Lo que nos mandaste", receiptRows(o, t).slice(1).map(([k, v]) => pair(k, v)).join("")) +
+      (links.orderUrl ? button(links.orderUrl, "Ver mi pedido") : "") +
+      section("Tu pedido") +
+      itemsTable(o) +
+      contactBox(links),
+  );
+  const text = [
+    `Recibimos tu comprobante del pedido #${o.number}.`,
+    intro,
+    textRows(receiptRows(o, t).slice(1)),
+    links.orderUrl ? `Ver mi pedido: ${links.orderUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+/** Al cliente: no encontramos la transferencia, hace falta otro comprobante. */
+export function transferRejectedEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
+  const t = o.transfer!;
+  const subject = `Necesitamos otro comprobante · Pedido #${o.number}`;
+  const intro = `No pudimos confirmar tu transferencia. Revisá el motivo y volvé a subir el comprobante. Te guardamos los productos por ${t.reserve} más.`;
+  const html = layout(
+    links,
+    intro,
+    hero({ pill: `Pedido #${o.number}`, title: "Necesitamos otro comprobante", text: esc(intro) }) +
+      (t.rejectReason ? box("Qué pasó", line(esc(t.rejectReason))) : "") +
+      (links.orderUrl ? button(links.orderUrl, "Subir otro comprobante") : "") +
+      contactBox(links),
+  );
+  const text = [
+    intro,
+    t.rejectReason ? `Qué pasó: ${t.rejectReason}` : "",
+    links.orderUrl ? `Subir otro comprobante: ${links.orderUrl}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
+}
+
+/** Al cliente: el pedido por transferencia se canceló antes de confirmarse. */
+export function transferCancelledEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
+  const t = o.transfer!;
+  const subject = `Tu pedido #${o.number} fue cancelado`;
+  const intro = "No pudimos confirmar la transferencia, así que cancelamos el pedido. Si la plata salió de tu cuenta, escribinos y lo resolvemos.";
+  const html = layout(
+    links,
+    intro,
+    hero({ pill: `Pedido #${o.number}`, title: "Cancelamos tu pedido", text: esc(intro) }) +
+      (t.rejectReason ? box("Motivo", line(esc(t.rejectReason))) : "") +
+      contactBox(links),
+  );
+  const text = [intro, t.rejectReason ? `Motivo: ${t.rejectReason}` : ""].filter(Boolean).join("\n\n");
+  return { subject, html, text };
+}
+
+/** A los DUEÑOS, con prioridad: hay plata para buscar en la cuenta. */
+export function transferOwnersEmail(o: EmailOrder, links: EmailLinks): RenderedEmail {
+  const t = o.transfer!;
+  const subject = `PRIORIDAD: confirmá la transferencia del pedido #${o.number} · ${formatPrice(o.total)}`;
+  const intro = `Buscá en tu cuenta ${formatPrice(o.total)} a nombre de ${t.payerName ?? o.customerName}. Si entró, confirmalo en el panel.`;
+  const html = layout(
+    links,
+    intro,
+    hero({ pill: "Prioridad", title: `Confirmá la transferencia del pedido #${o.number}`, text: esc(intro) }) +
+      box("Qué buscar en la cuenta", receiptRows(o, t).map(([k, v]) => pair(k, v)).join("")) +
+      (links.panelUrl ? button(links.panelUrl, "Ver el comprobante y confirmar") : "") +
+      p(
+        "Confirmá solo cuando veas la plata en la cuenta: el comprobante solo no alcanza, se puede falsificar.",
+        true,
+      ) +
+      box(
+        "Cliente",
+        line(`<strong>${esc(o.customerName)}</strong>`) + line(esc(o.customerEmail), true) + line(esc(o.customerPhone), true),
+      ) +
+      section("Productos") +
+      itemsTable(o) +
+      deliveryBox(o),
+  );
+  const text = [
+    `PRIORIDAD: confirmá la transferencia del pedido #${o.number}`,
+    intro,
+    textRows(receiptRows(o, t)),
+    "Confirmá solo cuando veas la plata en la cuenta: el comprobante solo no alcanza, se puede falsificar.",
+    links.panelUrl ? `Ver el comprobante y confirmar: ${links.panelUrl}` : "",
+    `Cliente: ${o.customerName} — ${o.customerEmail} — ${o.customerPhone}`,
+    textItems(o),
   ]
     .filter(Boolean)
     .join("\n\n");

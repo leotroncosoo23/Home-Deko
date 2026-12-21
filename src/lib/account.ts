@@ -82,7 +82,7 @@ export async function getMyOrders(userId: string): Promise<MyOrder[]> {
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id, order_number, created_at, total, payment_status, fulfillment_status, delivery_method, mp_status, mp_expires_at, provider_status, payment_expires_at, needs_review, stock_issue, carrier, carrier_name, tracking_code, tracking_url, pickup_address, pickup_hours",
+      "id, order_number, created_at, total, payment_status, fulfillment_status, delivery_method, mp_status, mp_expires_at, payment_provider, provider_status, payment_expires_at, needs_review, stock_issue, carrier, carrier_name, tracking_code, tracking_url, pickup_address, pickup_hours",
     )
     .eq("customer_id", userId)
     .order("created_at", { ascending: false })
@@ -136,6 +136,8 @@ function orderHref(id: string): string | null {
 export type CustomerOrderStatus = { label: string; tone: "ok" | "wait" | "bad" | "done" };
 
 type StatusInput = {
+  payment_provider?: string;
+  provider_status?: string | null;
   payment_status: string;
   fulfillment_status: string;
   delivery_method: string;
@@ -162,6 +164,9 @@ export function customerOrderStatus(o: StatusInput): CustomerOrderStatus {
     return { label: "Pago confirmado", tone: "ok" };
   }
   if (o.needs_review) return { label: "Revisando el pago", tone: "wait" };
+  if (o.payment_provider === "transferencia" && o.payment_status === "pending") {
+    return { label: o.provider_status === "pending" ? "Revisando tu comprobante" : "Esperando tu transferencia", tone: "wait" };
+  }
   if (o.payment_status === "rejected") return { label: "Pago rechazado", tone: "bad" };
   if (o.payment_status === "cancelled") return { label: "Pago cancelado", tone: "bad" };
   return { label: "Esperando el pago", tone: "wait" };

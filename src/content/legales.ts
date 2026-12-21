@@ -65,6 +65,8 @@ export type DatosComercio = {
   despacho: string;
   /** Procesadores de pagos activos ("Mercado Pago", "Mercado Pago o Getnet", "Mercado Pago, Getnet o Naranja X"…). */
   procesador: string;
+  /** Transferencia con su % de descuento (0 = sin descuento), o null si no se ofrece. */
+  transferencia: { descuento: number } | null;
 };
 
 export type Bloque = string | { lista: string[] };
@@ -93,7 +95,7 @@ export function privacidad(C: DatosComercio): DocumentoLegal {
   return {
     titulo: "Política de privacidad",
     resumen: `Cómo cuidamos tus datos cuando comprás o creás una cuenta en ${C.sitio}. Lo explicamos en simple: qué datos pedimos, para qué y qué podés hacer con ellos.`,
-    actualizado: "2026-12-18",
+    actualizado: "2026-12-21",
     secciones: [
       {
         id: "responsable",
@@ -119,6 +121,11 @@ export function privacidad(C: DatosComercio): DocumentoLegal {
             lista: [
               "Datos de tu cuenta: nombre y email y, si entrás con Google, también tu foto de perfil. Si entrás con tu email, te mandamos un código de un solo uso: no te pedimos ninguna contraseña. Si querés, también tu teléfono y una dirección de envío (con piso o depto e indicaciones para la entrega), para completar tus compras más rápido.",
               "Datos de tus compras: productos, montos, fecha, estado del pedido y medio de pago usado.",
+              ...(C.transferencia
+                ? [
+                    "Si pagás por transferencia: el comprobante que subís, el nombre del titular de la cuenta desde la que transferiste, la fecha y la hora y, si lo escribís, el número de operación.",
+                  ]
+                : []),
               "Datos de envío: nombre de quien recibe, dirección, localidad, provincia, código postal y teléfono.",
               "Datos de contacto: lo que nos escribas por email, WhatsApp o redes sociales.",
             ],
@@ -190,6 +197,11 @@ export function privacidad(C: DatosComercio): DocumentoLegal {
           `Los pagos se hacen a través de ${C.procesador}. Cuando pagás, cargás los datos de tu tarjeta directamente en la página segura de ${C.procesador}, no en nuestro sitio.`,
           `Nosotros no vemos ni guardamos los datos de tus tarjetas. ${C.procesador} solo nos informa si el pago fue aprobado, el monto y el medio de pago usado. El uso de tus datos por parte de ${C.procesador} se rige por su propia política de privacidad.`,
           `Para procesar el pago le pasamos a ${C.procesador} tu nombre, tu email, tu DNI y tu dirección de facturación (los pide para validar la tarjeta). El DNI y la dirección de facturación quedan guardados en el pedido y se borran si eliminás tu cuenta.`,
+          ...(C.transferencia
+            ? [
+                "Si pagás por transferencia, la hacés desde tu banco o billetera virtual. El comprobante se guarda en un lugar privado y solo lo ve el equipo de la tienda, para encontrar tu pago en la cuenta.",
+              ]
+            : []),
         ],
       },
       {
@@ -296,7 +308,7 @@ export function terminos(C: DatosComercio): DocumentoLegal {
   return {
     titulo: "Términos y condiciones",
     resumen: `Las reglas para usar la tienda online de ${C.nombre} y comprar en ${C.sitio}: precios, pagos, envíos, cambios y devoluciones.`,
-    actualizado: "2026-11-24",
+    actualizado: "2026-12-21",
     secciones: [
       {
         id: "comercio",
@@ -353,6 +365,12 @@ export function terminos(C: DatosComercio): DocumentoLegal {
         bloques: [
           `Los pagos se hacen con ${C.procesador}, con tarjeta de crédito o débito. Las cuotas disponibles se ven al momento de pagar, y sus costos los define ${C.procesador} o tu banco.`,
           `Tu pedido queda confirmado cuando ${C.procesador} nos informa que el pago fue aprobado. Si el pago queda pendiente o es rechazado, el pedido no se prepara.`,
+          ...(C.transferencia
+            ? [
+                `También podés pagar por transferencia${C.transferencia.descuento > 0 ? `, con ${C.transferencia.descuento}% de descuento sobre los productos (no incluye el envío; con un cupón, se calcula sobre el precio ya con el cupón)` : ""}. Al confirmar el pedido te mostramos los datos de la cuenta, el monto exacto y cuánto tiempo te guardamos los productos. Dentro de ese tiempo tenés que transferir y subir el comprobante; si no, la reserva vence.`,
+                "En los pagos por transferencia, el pedido queda confirmado cuando verificamos que el dinero entró en la cuenta, no al recibir el comprobante.",
+              ]
+            : []),
           `Ante una devolución, el dinero se reintegra por el mismo medio de pago, en los plazos de ${C.procesador} y de la entidad emisora.`,
         ],
       },

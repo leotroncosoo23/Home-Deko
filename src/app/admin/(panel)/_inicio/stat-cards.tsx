@@ -43,7 +43,7 @@ export function StatCards({ data, period }: { data: Dashboard; period: Period })
       />
       <Stat
         icon={TicketPercent}
-        label="Descuentos por cupones"
+        label="Descuentos"
         value={money(c.discounts)}
         empty={c.discounts === 0}
         change={changeBetween(c.discounts, p.discounts)}

@@ -85,6 +85,14 @@ function envioGratis(D: DatosTienda) {
   return D.envio && D.envioGratisDesde ? ` En compras desde ${D.envioGratisDesde}, el envío es gratis.` : "";
 }
 
+/** Cómo se paga por transferencia, o false si la tienda no la ofrece. */
+function porTransferencia(D: DatosTienda) {
+  return (
+    D.transferencia &&
+    `También podés pagar por transferencia${D.transferencia.descuento > 0 ? ` y tenés ${D.transferencia.descuento}% de descuento en los productos, que se suma a los cupones` : ""}: al confirmar el pedido te mostramos los datos de la cuenta, y en esa misma página subís el comprobante.`
+  );
+}
+
 /** "Despachamos tu pedido en 24 a 48 h hábiles desde que se aprueba el pago." o false. */
 function plazoDespacho(D: DatosTienda): Texto {
   return D.despacho && `Despachamos tu pedido en ${D.despacho} desde que se aprueba el pago.`;
@@ -143,6 +151,7 @@ export function comoComprar(D: DatosTienda): PaginaInfo & { pasos: Paso[] } {
         titulo: "Pagá de forma segura",
         texto: [
           `Tocá el botón de pago: te llevamos a la página segura de ${D.procesador}, donde cargás tu tarjeta. ${D.cuotas}`,
+          porTransferencia(D),
         ],
       },
       {
@@ -160,7 +169,8 @@ export function comoComprar(D: DatosTienda): PaginaInfo & { pasos: Paso[] } {
         titulo: "Pagos seguros",
         icono: "shield",
         bloques: [
-          `Todos los pagos se hacen con ${D.procesador}: nosotros nunca vemos ni guardamos los datos de tu tarjeta.`,
+          `Los pagos con tarjeta se hacen con ${D.procesador}: nosotros nunca vemos ni guardamos los datos de tu tarjeta.`,
+          porTransferencia(D),
           "No aceptamos pagos en efectivo por Rapipago o Pago Fácil. Si tenés dudas con un pago, [escribinos](/contacto).",
         ],
       },
@@ -324,6 +334,7 @@ export function preguntasFrecuentes(D: DatosTienda): {
       pregunta: "¿Qué medios de pago aceptan?",
       respuesta: [
         `${D.cuotas} El pago se hace en la página segura de ${D.procesador}. No aceptamos efectivo por Rapipago o Pago Fácil.`,
+        porTransferencia(D),
       ],
     },
     {
@@ -360,7 +371,7 @@ export function preguntasFrecuentes(D: DatosTienda): {
     {
       pregunta: "¿Cómo uso un cupón de descuento?",
       respuesta: [
-        "Al finalizar la compra, en el resumen de tu pedido tocá «¿Tenés un cupón?», escribí el código y aplicalo. Los descuentos no se suman: siempre pagás el mejor precio.",
+        "Al finalizar la compra, en el resumen de tu pedido tocá «¿Tenés un cupón?», escribí el código y aplicalo. El cupón no se suma a las ofertas de los productos: siempre pagás el mejor precio.",
       ],
     },
     {

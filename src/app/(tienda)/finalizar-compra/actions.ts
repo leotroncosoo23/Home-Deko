@@ -1,5 +1,7 @@
 "use server";
 
+import { updateTag } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -18,6 +20,7 @@ import {
 import { allowCouponAttempt } from "@/lib/coupon-rate-limit";
 import { COUPON_RATE_LIMIT_MESSAGE, couponErrorMessage, type CouponQuote, type CouponQuoteError } from "@/lib/coupons";
 import { createPreference, isTestCredentials, mpDate, type PreferenceInput } from "@/lib/mercadopago";
+import { sendOrderEmails } from "@/lib/email/order-emails";
 import { createOrderToken, orderPath } from "@/lib/order-token";
 import {
   GETNET_INTENT_EXPIRES,
@@ -29,8 +32,10 @@ import {
 import { createPaymentIntent, getnetOrderReference } from "@/lib/payments/getnet";
 import { preferenceItems, preferencePaymentMethods } from "@/lib/payments/mp-preference";
 import { createPaymentRequest, naveNotificationUrl } from "@/lib/payments/nave";
-import { availablePlans, PAYMENT_PROVIDERS, providerFor, providersFor, type PaymentPlan } from "@/lib/payments/routing";
+import { canPay, PAYMENT_PROVIDERS, providerFor, providersFor, type PaymentPlan } from "@/lib/payments/routing";
+import { visitorKey } from "@/lib/rate-limit";
 import { notificationBaseUrl, siteUrl } from "@/lib/site-url";
+import { STORE_PRODUCTS_TAG } from "@/lib/store-cache";
 import { getStoreSettings } from "@/lib/store-settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -66,6 +71,10 @@ const planPeek = z
  *    elegidas) o payment request de Naranja X.
  * 5. Devuelve el link de pago; el navegador redirige.
  *
+ * TRANSFERENCIA: no hay proveedor. create_order reserva el stock y el cliente
+ * va directo a la página de su pedido, con los datos de la cuenta y dónde
+ * subir el comprobante. La confirman los dueños en el panel.
+ *
  * El pago NO se confirma acá: lo confirma el webhook del proveedor
  * (src/app/api/{getnet,mercadopago,nave}/webhook) o la consulta al proveedor
  * desde la página del pedido (syncOrderPayment), y cada uno solo los pedidos
@@ -75,7 +84,7 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const settings = await getStoreSettings();
   const availability = paymentAvailability(settings);
   // Sin ninguna forma de pago disponible: no se crea ningún pedido; se ofrece WhatsApp.
-  if (availablePlans(availability).length === 0) {
+  if (!canPay(availability)) {
     console.warn("[checkout] pagos online no disponibles: no hay ningún medio de pago configurado");
     return { ok: false, error: PAYMENTS_UNAVAILABLE_MESSAGE, paymentsUnavailable: true };
   }
@@ -85,7 +94,7 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
   const chosen = peek?.paymentProvider ?? null;
   const provider = providerFor(plan, availability, chosen);
   if (!provider) {
-    if (chosen && providersFor(plan, availability).length > 0) {
+    if (chosen === "transferencia" || (chosen && providersFor(plan, availability).length > 0)) {
       // El plan sigue, pero el medio elegido no (por ejemplo, se apagó Naranja X).
       return { ok: false, providerChanged: true, error: PROVIDER_UNAVAILABLE_MESSAGE };
     }
@@ -161,6 +170,8 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
       payment_plan: plan,
       installments: plan === "installments" ? (data.installments ?? null) : null,
       payment_provider: provider,
+      // Transferencia: límite de reservas de stock abiertas por visitante (la IP va como hash).
+      visitor_key: provider === "transferencia" ? await visitorKey("transferencia") : null,
       customer_dni: billing?.dni ?? null,
       billing_street: billing?.street ?? null,
       billing_number: billing?.number ?? null,
@@ -183,6 +194,16 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
           error.message === "sin_stock"
             ? "Mientras completabas tus datos, se vendieron unidades de un producto. Actualizamos tu carrito: revisalo y volvé a intentar."
             : "Un producto de tu carrito ya no está disponible. Actualizamos tu carrito: revisalo y volvé a intentar.",
+      };
+    }
+    if (error?.message === "transferencia_no_disponible") {
+      return { ok: false, providerChanged: true, error: PROVIDER_UNAVAILABLE_MESSAGE };
+    }
+    if (error?.message === "demasiadas_reservas") {
+      return {
+        ok: false,
+        error:
+          "Ya tenés varios pedidos esperando la transferencia. Completá alguno, esperá a que venzan o escribinos por WhatsApp.",
       };
     }
     if (error?.message === "cupon_solo_1_pago") {
@@ -213,6 +234,13 @@ export async function startCheckout(input: unknown): Promise<CheckoutResult> {
 
   const returnUrl = `${base}${orderPath(orderId, token)}`;
   const orderUrl = orderPath(orderId, token);
+  if (provider === "transferencia") {
+    // El stock quedó reservado: la tienda tiene que mostrarlo ya.
+    updateTag(STORE_PRODUCTS_TAG);
+    after(() => sendOrderEmails(orderId, "transfer_created"));
+    return { ok: true, redirectUrl: orderUrl, orderUrl };
+  }
+
   const start = { supabase, orderId, orderNumber, orderUrl, returnUrl, data };
 
   // Si el proveedor falla, el cliente ve el error y puede volver a intentar

@@ -4,9 +4,10 @@ import { CheckoutSkeleton, CheckoutView } from "@/components/store/checkout/chec
 import type { PlanPayment, StoreInfo } from "@/components/store/checkout/checkout-form";
 import { getMyAccount } from "@/lib/account";
 import { paymentAvailability, paymentCopy } from "@/lib/payments/config";
-import { providersFor, type PaymentPlan } from "@/lib/payments/routing";
+import { providersFor, type PaymentPlan, type PaymentProvider } from "@/lib/payments/routing";
 import { STORE_CONTAINER } from "@/lib/store-layout";
 import { getStoreSettings, whatsappLink } from "@/lib/store-settings";
+import { reserveText } from "@/lib/transfer";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -31,25 +32,35 @@ export default async function CheckoutPage() {
   const settings = await getStoreSettings();
   const availability = paymentAvailability(settings);
   // Solo textos: ninguna credencial llega al navegador. El primero de cada lista es el que va por defecto.
-  const planPayment = (plan: PaymentPlan): PlanPayment[] =>
-    providersFor(plan, availability).map((provider) => {
-      const copy = paymentCopy(provider);
-      return {
-        provider,
-        name: copy.name,
-        requiresBilling: copy.requiresBilling,
-        payButton: copy.payButton,
-        redirecting: copy.redirecting,
-        secureNote: copy.secureNote,
-        where: copy.where,
-        methodNote: copy.methodNote,
-      };
-    });
+  const describe = (provider: PaymentProvider): PlanPayment => {
+    const copy = paymentCopy(provider);
+    return {
+      provider,
+      name: copy.name,
+      requiresBilling: copy.requiresBilling,
+      payButton: copy.payButton,
+      redirecting: copy.redirecting,
+      secureNote: copy.secureNote,
+      where: copy.where,
+      methodNote: copy.methodNote,
+    };
+  };
+  const planPayment = (plan: PaymentPlan): PlanPayment[] => providersFor(plan, availability).map(describe);
   const store: StoreInfo = {
     storeAddress: settings.storeAddress,
     storeHours: settings.storeHours,
     whatsappHref: whatsappLink(settings, "Hola Home Deko, tengo una consulta sobre mi compra."),
-    payment: { single: planPayment("single"), installments: planPayment("installments") },
+    payment: {
+      single: planPayment("single"),
+      installments: planPayment("installments"),
+      transfer: availability.transfer
+        ? {
+            ...describe("transferencia"),
+            percent: settings.transferDiscountPercent,
+            reserve: reserveText(settings.transferReserveMinutes),
+          }
+        : null,
+    },
   };
   return (
     <main className={cn(STORE_CONTAINER, "flex flex-1 flex-col gap-6 py-8 md:py-12")}>

@@ -50,6 +50,7 @@ export function paymentAvailability(s: {
   installmentsMpFallback: boolean;
   naveSingleEnabled: boolean;
   naveInstallmentsEnabled: boolean;
+  transferEnabled: boolean;
 }): PaymentAvailability {
   const preview = navePreview();
   // PRICING_PREVIEW (solo en local) también decide si hay cuotas, para que la
@@ -60,6 +61,7 @@ export function paymentAvailability(s: {
     getnet: getnetConfigured(),
     nave: naveConfigured(),
     mpForInstallments: s.installmentsMpFallback,
+    transfer: s.transferEnabled,
     naveSingle: preview ? preview.includes("single") : s.naveSingleEnabled,
     naveInstallments: preview ? preview.includes("installments") : s.naveInstallmentsEnabled,
     installmentsEnabled: pricing ? pricing.installmentsEnabled : s.installmentsEnabled,
@@ -263,6 +265,19 @@ export function paymentCopy(provider: PaymentProvider): PaymentCopy {
       methodNote: "Tarjeta de crédito, débito o dinero en tu cuenta",
       requiresBilling: false,
       refundHow: "desde tu cuenta de Mercado Pago (Actividad → el pago → Devolver dinero)",
+    };
+  }
+  if (provider === "transferencia") {
+    return {
+      provider,
+      name: "Transferencia",
+      payButton: "Confirmar pedido",
+      redirecting: "Preparando tu pedido…",
+      secureNote: "Al confirmar te mostramos los datos de la cuenta y dónde subir el comprobante.",
+      where: "Transferís desde tu banco o billetera virtual",
+      methodNote: "Desde tu banco o billetera virtual",
+      requiresBilling: false,
+      refundHow: "con una transferencia a la cuenta de quien pagó",
     };
   }
   if (provider === "nave") {

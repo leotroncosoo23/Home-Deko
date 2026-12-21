@@ -13,6 +13,7 @@ function providerLabel(provider: string): string {
   return paymentCopy(parseProvider(provider)).name;
 }
 import { createClient } from "@/lib/supabase/server";
+import { RECEIPTS_BUCKET, type TransferStatus } from "@/lib/transfer";
 import { cleanSearch, PAGE_SIZE, searchNumber, type ListParams } from "./list-params";
 import type { DeliveryMethod, FulfillmentStatus, OrderEventKind, PaymentStatus } from "./status";
 
@@ -23,9 +24,38 @@ import type { DeliveryMethod, FulfillmentStatus, OrderEventKind, PaymentStatus }
 
 /**
  * "Requiere atención" (contador del menú) = cobrados que todavía no se
- * empezaron a preparar (incluye los "pagados sin stock") + los "para revisar".
+ * empezaron a preparar (incluye los "pagados sin stock") + los "para revisar"
+ * + las transferencias con comprobante, para confirmar.
  */
-const ATTENTION_FILTER = "and(payment_status.eq.approved,fulfillment_status.eq.paid),needs_review.eq.true";
+const ATTENTION_FILTER =
+  "and(payment_status.eq.approved,fulfillment_status.eq.paid),needs_review.eq.true," +
+  "and(payment_provider.eq.transferencia,payment_status.eq.pending,provider_status.eq.pending,fulfillment_status.eq.awaiting_payment)";
+
+/**
+ * Transferencias sin confirmar. provider_status: "pending" = llegó el
+ * comprobante (hay que mirarlo) · null = el cliente todavía no transfirió.
+ */
+const TRANSFER_OPEN = {
+  payment_provider: "transferencia",
+  payment_status: "pending",
+  fulfillment_status: "awaiting_payment",
+} as const;
+
+async function countTransfers(kind: "receipt" | "waiting"): Promise<number> {
+  const supabase = await createClient();
+  const query = supabase.from("orders").select("id", { count: "exact", head: true }).match(TRANSFER_OPEN);
+  const { count, error } = await (kind === "receipt"
+    ? query.eq("provider_status", "pending")
+    : query.is("provider_status", null));
+  if (error) throw new Error("No se pudieron contar las transferencias.");
+  return count ?? 0;
+}
+
+/** Comprobantes esperando que los dueños confirmen (aviso rojo del Inicio). */
+export async function getTransfersToConfirm(): Promise<number> {
+  await requireAdmin();
+  return countTransfers("receipt");
+}
 
 export type OrderRow = {
   id: string;
@@ -64,6 +94,12 @@ export async function getOrders(params: ListParams): Promise<OrdersPage> {
   let tabOr: string | null = null;
 
   switch (params.estado) {
+    case "transferencias":
+      query = query.match(TRANSFER_OPEN).eq("provider_status", "pending");
+      break;
+    case "esperando":
+      query = query.match(TRANSFER_OPEN).is("provider_status", null);
+      break;
     case "preparar":
       query = query.eq("payment_status", "approved").eq("fulfillment_status", "paid");
       break;
@@ -117,7 +153,7 @@ export async function getOrders(params: ListParams): Promise<OrdersPage> {
 
   // Lo que falta despachar, del más viejo al más nuevo (primero el que
   // espera hace más tiempo). Lo demás, del más nuevo al más viejo.
-  const oldestFirst = params.estado === "preparar" || params.estado === "preparando" || params.estado === "retirar";
+  const oldestFirst = ["transferencias", "preparar", "preparando", "retirar"].includes(params.estado);
   const from = (params.pagina - 1) * PAGE_SIZE;
   const { data, count, error } = await query
     .order("created_at", { ascending: oldestFirst })
@@ -154,6 +190,10 @@ export async function getOrders(params: ListParams): Promise<OrdersPage> {
 }
 
 export type OrderCounts = {
+  /** Transferencias con comprobante, para confirmar. */
+  transferencias: number;
+  /** Transferencias sin comprobante todavía. */
+  esperando: number;
   preparar: number;
   preparando: number;
   enviados: number;
@@ -167,9 +207,15 @@ export type OrderCounts = {
 export async function getOrderCounts(): Promise<OrderCounts> {
   await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_order_counts").single();
+  const [{ data, error }, transferencias, esperando] = await Promise.all([
+    supabase.rpc("admin_order_counts").single(),
+    countTransfers("receipt"),
+    countTransfers("waiting"),
+  ]);
   if (error || !data) throw new Error("No se pudieron contar los pedidos.");
   return {
+    transferencias,
+    esperando,
     preparar: Number(data.to_prepare),
     preparando: Number(data.preparing),
     enviados: Number(data.shipped),
@@ -244,8 +290,11 @@ export async function getOrderDetail(id: string) {
     .eq("id", id)
     .maybeSingle();
 
+  const transfer = order.payment_provider === "transferencia" ? await getOrderTransfer(id) : null;
+
   return {
     ...order,
+    transfer,
     billing: billing ?? null,
     // Mayúscula inicial solo para mostrar (lo guardado no cambia)
     customer_name: titleCase(order.customer_name),
@@ -265,6 +314,56 @@ export async function getOrderDetail(id: string) {
       }),
     ),
   };
+}
+
+/** El pago por transferencia de un pedido, con los avisos de comprobantes repetidos. */
+async function getOrderTransfer(orderId: string) {
+  const supabase = await createClient();
+  const { data: t, error } = await supabase
+    .from("order_transfers")
+    .select(
+      "status, discount_percent, discount_amount, holder, bank, alias, cbu, receipt_path, receipt_hash, receipt_at, payer_name, paid_at, operation_number, reject_reason",
+    )
+    .eq("order_id", orderId)
+    .maybeSingle();
+  if (error) throw new Error("No se pudo leer la transferencia.");
+  if (!t) return null;
+
+  // El mismo archivo o el mismo n.º de operación en OTRO pedido: hay que avisarlo.
+  const other = () => supabase.from("order_transfers").select("orders(order_number)").neq("order_id", orderId).limit(5);
+  const [sameFile, sameOperation] = await Promise.all([
+    t.receipt_hash ? other().eq("receipt_hash", t.receipt_hash) : null,
+    t.operation_number ? other().eq("operation_number", t.operation_number) : null,
+  ]);
+  if (sameFile?.error || sameOperation?.error) throw new Error("No se pudieron controlar los comprobantes repetidos.");
+  const numbers = (rows: { orders: { order_number: number } | null }[] | null | undefined) =>
+    (rows ?? []).flatMap((r) => (r.orders ? [r.orders.order_number] : []));
+
+  return {
+    status: t.status as TransferStatus,
+    percent: t.discount_percent,
+    amount: Number(t.discount_amount),
+    account: [t.holder, t.bank, t.alias || t.cbu].filter(Boolean).join(" · "),
+    receipt: t.receipt_path ? { isPdf: t.receipt_path.endsWith(".pdf") } : null,
+    receiptAt: t.receipt_at,
+    payerName: t.payer_name,
+    paidAt: t.paid_at,
+    operation: t.operation_number,
+    rejectReason: t.reject_reason,
+    sameFile: numbers(sameFile?.data),
+    sameOperation: numbers(sameOperation?.data),
+  };
+}
+
+/** Link al comprobante, válido 2 minutos (el bucket es privado). null si no hay. */
+export async function getReceiptUrl(orderId: string): Promise<string | null> {
+  await requireAdmin();
+  if (!UUID.test(orderId)) return null;
+  const supabase = await createClient();
+  const { data } = await supabase.from("order_transfers").select("receipt_path").eq("order_id", orderId).maybeSingle();
+  if (!data?.receipt_path) return null;
+  const { data: signed } = await supabase.storage.from(RECEIPTS_BUCKET).createSignedUrl(data.receipt_path, 120);
+  return signed?.signedUrl ?? null;
 }
 
 export type OrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderDetail>>>;

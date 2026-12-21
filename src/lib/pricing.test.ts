@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildIntentBody } from "@/lib/payments/getnet";
 import {
   cartTotals,
+  transferDiscount,
+  transferPrice,
   DEFAULT_PRICING,
   getPrices,
   installmentChoices,
@@ -202,5 +204,18 @@ describe("parsePricingPreview", () => {
     expect(parsePricingPreview("abc")).toBeNull();
     expect(parsePricingPreview("24,5")).toBeNull();
     expect(parsePricingPreview("1000")).toBeNull();
+  });
+});
+
+describe("descuento por transferencia", () => {
+  it("redondea a centavos como la base", () => {
+    expect(transferDiscount(38000, 10)).toBe(3800);
+    expect(transferDiscount(99.99, 15)).toBe(15); // 14,9985
+    expect(transferDiscount(0.05, 10)).toBe(0.01); // 0,005 → para arriba, como round() de Postgres
+    expect(transferPrice(38000, 10)).toBe(34200);
+  });
+  it("0 % no descuenta nada", () => {
+    expect(transferDiscount(38000, 0)).toBe(0);
+    expect(transferPrice(38000, 0)).toBe(38000);
   });
 });

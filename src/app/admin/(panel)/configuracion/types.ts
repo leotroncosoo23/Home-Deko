@@ -38,6 +38,10 @@ export type AdminSettings = {
   /** Naranja X para 1 pago / para cuotas (tarjeta "Pagos", solo desarrollador). */
   naveSingleEnabled: boolean;
   naveInstallmentsEnabled: boolean;
+  /** Tarjeta "Transferencia", solo desarrollador. */
+  transferEnabled: boolean;
+  transferDiscountPercent: number;
+  transferReserveMinutes: number;
   /** Descuento general (Precios). */
   globalDiscount: GlobalDiscountSettings;
 };

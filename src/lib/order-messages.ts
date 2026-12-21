@@ -1,6 +1,7 @@
 import type { Tracking } from "@/lib/carriers";
 import type { Database } from "@/lib/database.types";
 import { firstNameOf } from "@/lib/format";
+import type { TransferStatus } from "@/lib/transfer";
 
 /**
  * Mensajes de WhatsApp para el CLIENTE, ya escritos según el estado del
@@ -36,6 +37,8 @@ export type MessageOrder = {
   pickupAddress: string | null;
   pickupHours: string | null;
   tracking: Tracking | null;
+  /** Cómo viene la transferencia (null con los demás medios de pago). */
+  transfer?: TransferStatus | null;
   /** Link al pedido para el cliente (null si no se puede armar). */
   orderUrl: string | null;
 };
@@ -52,6 +55,12 @@ export function deliveryDetails(apartment: string | null, notes: string | null):
 export function customerMessage(o: MessageOrder): string {
   const hi = `¡Hola ${firstNameOf(o.customerName)}! Te escribimos de Home Deko por tu pedido #${o.number}.`;
   const link = o.orderUrl ? `\n\nPodés ver el estado de tu pedido acá: ${o.orderUrl}` : "";
+
+  if (o.status === "awaiting_payment" && o.transfer) {
+    return o.transfer === "receipt"
+      ? `${hi}\n\nRecibimos tu comprobante y estamos verificando la transferencia. Te avisamos apenas esté confirmada.${link}`
+      : `${hi}\n\nTodavía no recibimos el comprobante de tu transferencia. Si ya transferiste, subilo en la página de tu pedido.${link}`;
+  }
 
   switch (o.status) {
     case "paid":
@@ -77,6 +86,9 @@ export function customerMessage(o: MessageOrder): string {
     case "picked_up":
       return `${hi}\n\n¡Gracias por retirar tu pedido! Esperamos que lo disfrutes.`;
     case "cancelled":
+      if (o.transfer) {
+        return `${hi}\n\nTe contamos que tu pedido quedó cancelado. Si habías transferido, respondenos por acá y lo resolvemos.`;
+      }
       return `${hi}\n\nTe contamos que tu pedido quedó cancelado. Si ya lo habías pagado, la devolución del dinero la ves en el resumen de tu tarjeta.`;
     default:
       return hi;

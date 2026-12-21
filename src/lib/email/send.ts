@@ -18,6 +18,8 @@ export type EmailMessage = {
   html: string;
   text: string;
   replyTo?: string | null;
+  /** Importante: Outlook y otros programas lo marcan (Gmail usa el asunto). */
+  priority?: boolean;
   /**
    * Clave para que un reintento no mande el mismo mail dos veces
    * (Resend la recuerda 24 h). Ej.: "pedido-<id>-pago".
@@ -54,6 +56,7 @@ export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
         subject: message.subject,
         html: message.html,
         text: message.text,
+        ...(message.priority ? { headers: { "X-Priority": "1", Importance: "high" } } : {}),
         ...(message.replyTo ? { reply_to: message.replyTo } : {}),
       }),
       cache: "no-store",

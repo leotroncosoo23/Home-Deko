@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle, Mail, PackageX } from "lucide-react";
+import { AlertTriangle, Banknote, Mail, PackageX } from "lucide-react";
 import { HelpSheet } from "@/components/admin/help-sheet";
 import { getNavItem } from "@/components/admin/nav-items";
 import { PageHeader } from "@/components/admin/page-header";
@@ -62,9 +62,9 @@ async function OrdersSection({ params }: { params: ListParams }) {
   );
 }
 
-/** "Pagado sin stock" (rojo) y "Para revisar" (ámbar), siempre arriba de todo. */
+/** Transferencias por confirmar (rojo, primero: prioridad), "Pagado sin stock" (rojo) y "Para revisar" (ámbar), siempre arriba de todo. */
 function AttentionAlerts({ counts }: { counts: OrderCounts }) {
-  if (counts.stockIssue === 0 && counts.needsReview === 0) return null;
+  if (counts.stockIssue === 0 && counts.needsReview === 0 && counts.transferencias === 0) return null;
   const link = (
     <Link href="/admin/pedidos?estado=atencion" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "bg-background")}>
       Ver
@@ -72,6 +72,25 @@ function AttentionAlerts({ counts }: { counts: OrderCounts }) {
   );
   return (
     <div className="flex flex-col gap-2">
+      {counts.transferencias > 0 && (
+        <Notice icon={Banknote} tone="red">
+          <span className="flex-1">
+            <strong className="font-semibold">
+              Prioridad:{" "}
+              {counts.transferencias === 1
+                ? "1 transferencia por confirmar"
+                : `${counts.transferencias} transferencias por confirmar`}
+            </strong>
+            {" — "}buscá la plata en la cuenta y confirmala.
+          </span>
+          <Link
+            href="/admin/pedidos?estado=transferencias"
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "bg-background")}
+          >
+            Ver
+          </Link>
+        </Notice>
+      )}
       {counts.stockIssue > 0 && (
         <Notice icon={PackageX} tone="red">
           <span className="flex-1">

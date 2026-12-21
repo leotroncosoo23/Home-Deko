@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   AlertTriangle,
+  Banknote,
   BellRing,
   CircleCheck,
   CreditCard,
@@ -34,6 +35,23 @@ function joinWords(words: string[]): string {
 export function AttentionCard({ attention: a }: { attention: Attention }) {
   const items: Item[] = [];
 
+  // Prioridad: hay un cliente que ya pagó y está esperando la confirmación.
+  if (a.transfersToConfirm > 0)
+    items.push({
+      key: "transfers",
+      icon: Banknote,
+      tone: "red",
+      text: (
+        <>
+          <strong className="font-semibold">
+            Prioridad: {plural(a.transfersToConfirm, "1 transferencia por confirmar", "# transferencias por confirmar")}
+          </strong>
+          <span className="text-muted-foreground"> — buscá la plata en la cuenta y confirmala.</span>
+        </>
+      ),
+      href: "/admin/pedidos?estado=transferencias",
+      action: "Confirmar",
+    });
   if (a.stockIssue > 0)
     items.push({
       key: "stock-issue",
