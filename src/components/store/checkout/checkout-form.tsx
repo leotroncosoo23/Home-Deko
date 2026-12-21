@@ -29,6 +29,7 @@ import {
   installmentsInterestFree,
   installmentValue,
   planTotal,
+  transferDiscount,
   type InstallmentCount,
   type PaymentPlan,
   type PricingSettings,
@@ -84,6 +85,8 @@ export type PlanPayment = {
 export type CheckoutPayment = {
   single: PlanPayment[];
   installments: PlanPayment[];
+  /** Transferencia: su % de descuento y cuánto se reserva el stock ("1 hora"). null = no se ofrece. */
+  transfer: (PlanPayment & { percent: number; reserve: string }) | null;
 };
 
 /** La cuenta del cliente logueado (para completar el formulario solo). */
@@ -202,11 +205,14 @@ export function CheckoutForm({
   const singleAvailable = payment.single.length > 0;
   const [plan, setPlan] = useState<PaymentPlan>(singleAvailable ? "single" : "installments");
   const [installments, setInstallments] = useState<InstallmentCount>(choices.at(-1) ?? 6);
+  // Transferencia: una opción más de "Forma de pago", con su descuento. No va con cupones.
+  const transfer = payment.transfer;
+  const [byTransfer, setByTransfer] = useState(!singleAvailable && choices.length === 0);
   // "¿Con qué pagás?": null = el primero del plan (el de siempre).
   const [chosenProvider, setChosenProvider] = useState<PaymentProvider | null>(null);
   // El servidor puede avisar que los pagos no están disponibles aunque la
   // página se haya cargado antes con el pago activo.
-  const [unavailable, setUnavailable] = useState(!singleAvailable && choices.length === 0);
+  const [unavailable, setUnavailable] = useState(!singleAvailable && choices.length === 0 && !transfer);
   const [pending, startTransition] = useTransition();
   const busy = pending || redirecting;
 
@@ -262,7 +268,7 @@ export function CheckoutForm({
       setCoupon({ code: result.code, kind: result.kind, discount: result.discount });
       setCouponLinesKey(checkedKey);
       setCouponError(null);
-      // Los cupones son solo para 1 pago.
+      // Los cupones son solo para 1 pago (o transferencia, que también es 1 pago).
       setPlan("single");
     } else {
       setCoupon(null);
@@ -340,7 +346,7 @@ export function CheckoutForm({
       paymentPlan: onInstallments ? ("installments" as const) : ("single" as const),
       installments: onInstallments ? installments : undefined,
       // Solo si el cliente tuvo para elegir: si no, decide el servidor (como siempre).
-      paymentProvider: planProviders.length > 1 ? current?.provider : undefined,
+      paymentProvider: onTransfer ? ("transferencia" as const) : planProviders.length > 1 ? current?.provider : undefined,
       items: getCartSnapshot(),
     };
     // Primero en el navegador, para avisar rápido. El servidor valida otra vez.
@@ -382,6 +388,7 @@ export function CheckoutForm({
       if (result.providerChanged) {
         // El medio elegido ya no está para ese plan: vuelve al de siempre y avisa.
         setChosenProvider(null);
+        setByTransfer(false);
         showErrors({ paymentProvider: result.error }, result.error);
         return;
       }
@@ -423,12 +430,21 @@ export function CheckoutForm({
     coupon && !couponStale ? (coupon.kind === "free_shipping" ? (freeShipping ? shipping : 0) : coupon.discount) : 0;
   const singleTotal = Math.max(subtotal - discount + shipping, 0);
   const installmentsTotal = planTotal(listTotals, "installments") + shipping;
-  const onInstallments = choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
-  const total = onInstallments ? installmentsTotal : singleTotal;
+  // Transferencia: se suma a todo (oferta, descuento general y cupón). Primero
+  // el cupón y después el % sobre lo que queda; el envío no se descuenta.
+  // Misma cuenta que create_order.
+  const onTransfer = transfer !== null && byTransfer;
+  const couponProductsOff = coupon && coupon.kind !== "free_shipping" ? discount : 0;
+  const transferOff = transfer
+    ? transferDiscount(Math.max(listTotals.contado - couponProductsOff, 0), transfer.percent)
+    : 0;
+  const transferTotal = Math.max(listTotals.contado - discount - transferOff + shipping, 0);
+  const onInstallments = !onTransfer && choices.length > 0 && (plan === "installments" || !singleAvailable) && !(coupon && singleAvailable);
+  const total = onTransfer ? transferTotal : onInstallments ? installmentsTotal : singleTotal;
   // Quién cobra lo elegido (textos del botón, DNI y facturación si es Getnet):
   // el medio elegido si está para este plan; si no, el primero.
   const planProviders = onInstallments ? payment.installments : payment.single;
-  const current = planProviders.find((p) => p.provider === chosenProvider) ?? planProviders[0] ?? null;
+  const current = onTransfer ? transfer : planProviders.find((p) => p.provider === chosenProvider) ?? planProviders[0] ?? null;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
@@ -683,15 +699,30 @@ export function CheckoutForm({
             ))}
           </ul>
 
-          {/* Forma de pago: solo con cuotas disponibles (prendidas y con quien las cobre) */}
-          {choices.length > 0 && (
+          {/* Forma de pago: solo si hay para elegir (cuotas disponibles o transferencia) */}
+          {(choices.length > 0 || transfer) && (
             <PaymentPlanPicker
               choices={choices}
               singleNote={singleAvailable ? whoCharges(payment.single) : null}
               installmentsNote={whoCharges(payment.installments)}
               plan={onInstallments ? "installments" : "single"}
               installments={installments}
+              transfer={
+                transfer
+                  ? {
+                      selected: onTransfer,
+                      total: transferTotal,
+                      percent: transfer.percent,
+                      note: `${transfer.where}. Te guardamos los productos por ${transfer.reserve}.`,
+                      onSelect: () => {
+                        setByTransfer(true);
+                        setErrors((e) => ({ ...e, installments: undefined, paymentProvider: undefined }));
+                      },
+                    }
+                  : null
+              }
               onChange={(p, n) => {
+                setByTransfer(false);
                 setPlan(p);
                 setInstallments(n);
                 if (errors.installments) setErrors((e) => ({ ...e, installments: undefined }));
@@ -700,12 +731,12 @@ export function CheckoutForm({
               installmentsTotal={installmentsTotal}
               couponCode={coupon?.code ?? null}
               interestFree={installmentsInterestFree(pricing)}
-              error={errors.installments}
+              error={errors.installments ?? (planProviders.length <= 1 || onTransfer ? errors.paymentProvider : undefined)}
             />
           )}
 
           {/* "¿Con qué pagás?": solo si este plan tiene más de un medio (Naranja X prendida) */}
-          {planProviders.length > 1 && current && (
+          {!onTransfer && planProviders.length > 1 && current && (
             <PaymentMethodPicker
               methods={planProviders}
               selected={current.provider}
@@ -741,6 +772,13 @@ export function CheckoutForm({
                   Cupón {coupon.code}
                 </dt>
                 <dd className="tabular-nums">− {formatPrice(discount)}</dd>
+              </div>
+            )}
+            {/* Transferencia: después del cupón, porque se calcula sobre lo que queda. */}
+            {onTransfer && transferOff > 0 && (
+              <div className="flex justify-between gap-4 font-semibold text-emerald-700">
+                <dt>Descuento por transferencia ({transfer.percent}%)</dt>
+                <dd className="whitespace-nowrap tabular-nums">− {formatPrice(transferOff)}</dd>
               </div>
             )}
             <div className="flex justify-between gap-4">
@@ -783,7 +821,7 @@ export function CheckoutForm({
             )}
             <div className="flex items-baseline justify-between gap-4 border-t pt-3">
               <dt className="text-base font-semibold">
-                {onInstallments ? `Total en ${installments} cuotas` : "Total en 1 pago"}
+                {onTransfer ? "Total por transferencia" : onInstallments ? `Total en ${installments} cuotas` : "Total en 1 pago"}
               </dt>
               <dd className="text-xl font-semibold tabular-nums">{formatPrice(total)}</dd>
             </div>
@@ -877,7 +915,7 @@ export function CheckoutForm({
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-6 text-[15px] font-semibold text-white transition-colors hover:bg-brand-hover focus-visible:ring-3 focus-visible:ring-brand/30 focus-visible:outline-none disabled:opacity-70"
               >
                 {busy && <Loader2 aria-hidden className="size-4 animate-spin" />}
-                {redirecting ? current?.redirecting : pending ? "Preparando tu pago…" : current?.payButton}
+                {redirecting ? current?.redirecting : pending ? (onTransfer ? "Preparando tu pedido…" : "Preparando tu pago…") : current?.payButton}
               </button>
               <p className="flex gap-2 text-xs leading-relaxed text-muted-foreground">
                 <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />

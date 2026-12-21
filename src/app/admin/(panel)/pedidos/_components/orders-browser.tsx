@@ -24,9 +24,20 @@ import { OrdersTable } from "./orders-table";
 import { usePrintOrders } from "./print-dialogs";
 
 /** Pestañas visibles, en el orden del despacho. */
-const VISIBLE_TABS: Exclude<Tab, "atencion" | "getnet">[] = ["preparar", "preparando", "enviados", "retirar", "listos", "todos"];
+const VISIBLE_TABS: Exclude<Tab, "atencion" | "getnet">[] = [
+  "transferencias",
+  "esperando",
+  "preparar",
+  "preparando",
+  "enviados",
+  "retirar",
+  "listos",
+  "todos",
+];
 
 const EMPTY: Record<Tab, string> = {
+  transferencias: "No hay transferencias para confirmar.",
+  esperando: "No hay clientes con una transferencia pendiente.",
   preparar: "No hay pedidos para preparar. ¡Todo al día!",
   preparando: "No hay pedidos en preparación.",
   enviados: "No hay pedidos en camino.",
@@ -102,12 +113,14 @@ export function OrdersBrowser({ params, list, counts }: { params: ListParams; li
               </TabButton>
             </li>
           )}
-          {VISIBLE_TABS.map((tab) => (
+          {VISIBLE_TABS.filter(
+            (tab) => (tab !== "transferencias" && tab !== "esperando") || counts[tab] > 0 || params.estado === tab,
+          ).map((tab) => (
             <li key={tab}>
               <TabButton
                 active={params.estado === tab}
                 count={counts[tab]}
-                attention={tab === "preparar" && counts.preparar > 0}
+                attention={tab === "preparar" || tab === "transferencias"}
                 onClick={() => navigate({ estado: tab, pagina: 1, sinPagar: false })}
               >
                 {TABS[tab]}

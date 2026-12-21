@@ -1,6 +1,7 @@
 import "server-only";
 import { hashOrderToken, isOrderTokenShape } from "@/lib/order-token";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { LATE_RECEIPT_DAYS, reserveText, type TransferStatus } from "@/lib/transfer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -34,6 +35,39 @@ export async function getGuestOrder(id: string, token: unknown) {
     .order("product_name");
   if (itemsError) throw new Error("No se pudo leer el pedido.");
 
+  // Pago por transferencia: la cuenta (la copia de este pedido) y cómo viene.
+  const { data: t, error: transferError } =
+    order.payment_provider === "transferencia"
+      ? await supabase
+          .from("order_transfers")
+          .select("status, discount_percent, discount_amount, reserve_minutes, holder, holder_tax_id, bank, alias, cbu, reject_reason")
+          .eq("order_id", id)
+          .maybeSingle()
+      : { data: null, error: null };
+  if (transferError) throw new Error("No se pudo leer el pedido.");
+  const transfer = t && {
+    status: t.status as TransferStatus,
+    percent: t.discount_percent,
+    amount: Number(t.discount_amount),
+    reserve: reserveText(t.reserve_minutes),
+    holder: t.holder,
+    taxId: t.holder_tax_id,
+    bank: t.bank,
+    alias: t.alias,
+    cbu: t.cbu,
+    rejectReason: t.reject_reason,
+    /** Pasó el tiempo de la reserva (esté o no liberada todavía). */
+    late:
+      t.status === "expired" ||
+      ((t.status === "waiting" || t.status === "rejected") &&
+        !!order.payment_expires_at &&
+        Date.parse(order.payment_expires_at) <= Date.now()),
+    /** ¿Todavía se acepta un comprobante? */
+    canSend:
+      (t.status === "waiting" || t.status === "rejected" || t.status === "expired") &&
+      Date.now() - Date.parse(order.created_at) < LATE_RECEIPT_DAYS * 86_400_000,
+  };
+
   // La página segura de Getnet o Naranja X NO se manda entera al navegador:
   // solo como link de "Probar con otra tarjeta", y solo si el pago se rechazó
   // y el link todavía no venció. A CONFIRMAR que Getnet y Nave dejen reabrir
@@ -46,7 +80,7 @@ export async function getGuestOrder(id: string, token: unknown) {
     !!rest.payment_expires_at &&
     new Date(rest.payment_expires_at).getTime() > Date.now();
 
-  return { ...rest, retryPaymentUrl: canRetrySameIntent ? redirectUrl : null, items: items ?? [] };
+  return { ...rest, retryPaymentUrl: canRetrySameIntent ? redirectUrl : null, transfer, items: items ?? [] };
 }
 
 export type GuestOrder = NonNullable<Awaited<ReturnType<typeof getGuestOrder>>>;

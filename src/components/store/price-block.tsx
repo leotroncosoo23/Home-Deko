@@ -5,6 +5,7 @@ import {
   DEFAULT_PRICING,
   getPrices,
   installmentsInterestFree,
+  transferPrice,
   type Prices,
   type PricingSettings,
 } from "@/lib/pricing";
@@ -72,7 +73,12 @@ export function PriceBlock({
   className?: string;
 }) {
   if (variant === "total") {
-    return <SecondLine prices={prices} pricing={pricing} total className={cn("text-xs leading-snug", className)} />;
+    return (
+      <>
+        <TransferLine amount={prices.contado} pricing={pricing} className={cn("text-xs leading-snug", className)} />
+        <SecondLine prices={prices} pricing={pricing} total className={cn("text-xs leading-snug", className)} />
+      </>
+    );
   }
 
   const tagText = prices.oferta && tag ? tag : null;
@@ -126,6 +132,8 @@ export function PriceBlock({
       {prices.oferta && (
         <Before amount={prices.contadoSinOferta} className={product ? "text-base md:text-lg" : "text-[13px] md:text-sm"} />
       )}
+      {/* En la tarjeta no: ya es compacta. Se ve en el producto, el carrito y el checkout. */}
+      {product && <TransferLine amount={prices.contado} pricing={pricing} className="text-sm leading-snug" />}
       <SecondLine
         prices={prices}
         pricing={pricing}
@@ -176,6 +184,17 @@ function Before({ amount, className }: { amount: number; className?: string }) {
     <p className={cn("whitespace-nowrap text-muted-foreground tabular-nums line-through", className)}>
       <span className="sr-only">Antes: </span>
       {formatPrice(amount)}
+    </p>
+  );
+}
+
+/** "$ 48.600 con transferencia (10% OFF)". Solo si la transferencia está prendida y tiene descuento. */
+function TransferLine({ amount, pricing, className }: { amount: number; pricing: PricingSettings; className?: string }) {
+  if (!pricing.transferPercent) return null;
+  return (
+    <p className={cn("tabular-nums", className)}>
+      <span className="font-semibold whitespace-nowrap">{formatPrice(transferPrice(amount, pricing.transferPercent))}</span>{" "}
+      <span className="whitespace-nowrap text-muted-foreground">con transferencia ({pricing.transferPercent}% OFF)</span>
     </p>
   );
 }

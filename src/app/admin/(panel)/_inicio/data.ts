@@ -4,6 +4,7 @@ import { BUCKET_SQL, type Period } from "@/lib/dashboard-period";
 import { titleCase } from "@/lib/format";
 import { getStoreSettings } from "@/lib/store-settings";
 import { createClient } from "@/lib/supabase/server";
+import { getTransfersToConfirm } from "../pedidos/data";
 import { VISIT_SOURCES, type VisitSource } from "@/lib/visit-source";
 import type { OrderRow } from "../pedidos/data";
 
@@ -20,6 +21,8 @@ import type { OrderRow } from "../pedidos/data";
 // ---------------------------------------------------------------------------
 
 export type Attention = {
+  /** Transferencias con comprobante, para confirmar (prioridad). */
+  transfersToConfirm: number;
   toPrepare: number;
   stockIssue: number;
   needsReview: number;
@@ -36,7 +39,10 @@ export type Attention = {
 export async function getAttention(): Promise<Attention> {
   await requireAdmin();
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_home_attention").single();
+  const [{ data, error }, transfersToConfirm] = await Promise.all([
+    supabase.rpc("admin_home_attention").single(),
+    getTransfersToConfirm(),
+  ]);
   if (error || !data) throw new Error("No se pudo leer lo que requiere atención.");
 
   const missing: string[] = [];
@@ -46,6 +52,7 @@ export async function getAttention(): Promise<Attention> {
   if (data.missing_cuit) missing.push("CUIT");
 
   return {
+    transfersToConfirm,
     toPrepare: Number(data.to_prepare),
     stockIssue: Number(data.stock_issue),
     needsReview: Number(data.needs_review),

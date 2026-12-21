@@ -89,7 +89,7 @@ y que funcione muy bien en celular y en PC.
     si Nave falla, el cliente elige otro medio. Ver "Naranja X (Nave)".
   - Lo que no se puede cobrar no se ofrece: un plan sin proveedores no aparece (tampoco se anuncian las cuotas en la
     tienda: `pricingFrom()` apaga `installmentsEnabled`). Sin ninguna opción: mensaje de WhatsApp.
-- `orders.payment_provider` (`mercadopago | getnet | nave`) + `payment_plan` + `installments`.
+- `orders.payment_provider` (`mercadopago | getnet | nave | transferencia`) + `payment_plan` + `installments`.
   `startCheckout` elige el proveedor ANTES de validar (plan + `paymentProvider` elegido, que solo se manda si había
   para elegir; si ya no está para ese plan → `providerChanged`, Getnet pide DNI y facturación) y lo manda a
   `create_order`. Si el proveedor falla al crear el pago, el cliente ve el error y vuelve a intentar.
@@ -132,6 +132,33 @@ y que funcione muy bien en celular y en PC.
 - [ ] "Naranja X para cuotas": prenderlo solo si la cuenta de Nave tiene cuotas sin interés. "Naranja X para 1 pago":
   Nave no deja limitar las cuotas (A CONFIRMAR); si la cuenta ofrece cuotas, el cliente podría pagar en cuotas al
   precio de contado.
+
+## Pago por transferencia (rama `pago-transferencia`, pedido de Leo del 21/12/2026)
+- Opción APARTE en "Forma de pago" del checkout, con su % de descuento, para no pagar la comisión de Mercado Pago.
+  Nace apagada. Se prende en Configuración → **Transferencia** (solo desarrollador, `configuracion/_components/transfer-card.tsx`,
+  `save_transfer_settings()` con `is_developer()`): interruptor, % (0 a 50), tiempo de reserva (10 min a 72 h) y la cuenta.
+- La cuenta vive en `transfer_account` (privada: solo desarrollador y servidor), NO en `store_settings` (que lee
+  cualquiera). Cada pedido guarda su copia en `order_transfers`: si se cambia la cuenta, los pedidos hechos no cambian.
+- Descuento: % de los productos ya con sus ofertas, el descuento general **y el cupón** (se suma a todo, decisión de
+  Leo 21/12/2026): primero el cupón, después el % sobre lo que queda; no incluye el envío (un cupón de envío gratis no
+  cambia la base). `orders.discount_total` = cupón + transferencia; la parte de la transferencia va en
+  `order_transfers.discount_amount` (`discountLines()` en `src/lib/transfer.ts` los separa para mostrarlos).
+  `confirm_transfer()` cuenta el uso del cupón guardando solo su parte. `transferDiscount()` (`src/lib/pricing.ts`) = `create_order`.
+- `orders.payment_provider = 'transferencia'`, siempre `payment_plan = 'single'`. `providersFor()` no la lista;
+  `providerFor("single", a, "transferencia")` sí. `canPay()` = hay alguna forma de pagar.
+- Flujo (`order_transfers.status`): `waiting` → `receipt` → `confirmed`; `rejected` (otro comprobante, el reloj
+  vuelve a empezar), `expired`, `cancelled`. `orders.provider_status`: null = sin comprobante, `pending` = para confirmar.
+- **El stock se descuenta al hacer el pedido** (reserva) y vuelve solo si vence. Sin tarea programada:
+  `release_expired_transfers()` corre en `create_order`, en `/api/visita` y cuando el reloj de la página llega a 0.
+  Con comprobante la reserva no vence. Uno que llega tarde se acepta hasta 7 días y vuelve a reservar si alcanza; si no,
+  al confirmar queda "Pagado sin stock". Máximo 3 reservas abiertas por visitante o email.
+- Comprobante obligatorio (`transfer-panel.tsx` en `/pedido/[id]`): archivo + titular + fecha y hora + n.º de operación
+  opcional. Bucket PRIVADO `comprobantes` (8 MB; JPG, PNG, WebP, PDF): permiso de subida de un solo uso y el servidor
+  mira los bytes reales. El panel lo abre por `/admin/pedidos/[id]/comprobante` (link de 2 minutos).
+- **La confirman los dueños mirando la cuenta** (`confirm_transfer`, `reject_transfer`): mail "PRIORIDAD: confirmá la
+  transferencia…", aviso rojo en Inicio y Pedidos, y pestaña "Transferencias por confirmar". Se avisa si el mismo
+  archivo o n.º de operación ya se usó en otro pedido. Devoluciones: a mano, con otra transferencia.
+- Test de la base: `supabase/tests/pago_transferencia.sql` (con rollback, después de aplicar las migraciones).
 
 ## Getnet (implementado, falta cargar credenciales)
 - Config en UN lugar: `src/lib/payments/config.ts` (hosts por ambiente, paths, textos por proveedor). Cliente:
@@ -934,10 +961,8 @@ tiendas online). Los textos en un archivo de contenido (como `ayuda.ts`), fácil
   producción y en la URL del webhook de MP (`https://www.homedekotrevelin.com/api/mercadopago/webhook`).
 - Lanzamiento con pagos reales: cambiar `MERCADOPAGO_ACCESS_TOKEN` y `MERCADOPAGO_WEBHOOK_SECRET` por las credenciales
   de producción y configurar el webhook en modo productivo.
-- Lanzamiento, al terminar las pruebas: **reiniciar la numeración de pedidos a #1001** (decidido el 24/11/2026; los
-  pedidos de prueba #1003–#1016 ya se borraron ese día y el contador quedó en #1017). Antes, confirmar que no haya
-  pedidos reales: `select count(*) from public.orders;` → 0. Después:
-  `alter table public.orders alter column order_number restart with 1001;`
+- **Hecho el 06/12/2026**: se borraron los 16 pedidos de prueba (#1078–#1106), sus 2 movimientos de stock y las 4
+  cuentas de cliente de prueba; la numeración se reinició (`restart with 1001`): el primer pedido real es el #1001.
 - Lanzamiento: **compra real con cupón: verificar uso contado, mail, página del pedido y que vuelva al cancelar**
   (pendiente del paso 7: la prueba local del 24/11/2026 no llegó a aprobar el pago, así que esto no se probó en el navegador).
 

@@ -273,6 +273,57 @@ export async function verifyProviderPayment(orderId: string): Promise<ActionResu
 }
 
 // ---------------------------------------------------------------------------
+// Transferencias: confirmar, pedir otro comprobante o cancelar
+// ---------------------------------------------------------------------------
+export async function confirmTransfer(orderId: string): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = id.safeParse(orderId);
+  if (!parsed.success) return { ok: false, error: "Datos inválidos." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("confirm_transfer", { p_order_id: parsed.data }).single();
+  if (error) return { ok: false, error: translate(error) };
+  if (data.stock_changed) updateTag(STORE_PRODUCTS_TAG);
+  after(() => sendOrderEmails(parsed.data, "approved"));
+  refresh();
+  return {
+    ok: true,
+    message: data.stock_issue
+      ? "Transferencia confirmada, pero ya no alcanza el stock: resolvelo en el pedido."
+      : `Transferencia confirmada: el pedido quedó «Para preparar».${mailNote("el mail de confirmación")}`,
+  };
+}
+
+export async function rejectTransfer(orderId: string, reason: string, cancel: boolean): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = z
+    .object({
+      orderId: id,
+      reason: z.string().trim().max(300, "El motivo puede tener hasta 300 caracteres."),
+      cancel: z.boolean(),
+    })
+    .safeParse({ orderId, reason, cancel });
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Datos inválidos." };
+
+  const supabase = await createClient();
+  const { data: units, error } = await supabase.rpc("reject_transfer", {
+    p_order_id: parsed.data.orderId,
+    p_reason: parsed.data.reason,
+    p_cancel: parsed.data.cancel,
+  });
+  if (error) return { ok: false, error: translate(error) };
+  if (units > 0) updateTag(STORE_PRODUCTS_TAG);
+  after(() => sendOrderEmails(parsed.data.orderId, parsed.data.cancel ? "transfer_cancelled" : "transfer_rejected"));
+  refresh();
+  return {
+    ok: true,
+    message: parsed.data.cancel
+      ? `Pedido cancelado.${units > 0 ? " El stock reservado volvió." : ""}${mailNote("un mail para avisarle")}`
+      : `Listo: el cliente tiene que mandar otro comprobante.${mailNote("un mail con el motivo")}`,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Datos para imprimir (rótulos y lista de preparación)
 // ---------------------------------------------------------------------------
 export async function getPrintData(ids: string[]): Promise<PrintData | { error: string }> {

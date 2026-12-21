@@ -30,6 +30,8 @@ export type PricingSettings = {
   /** Mostrar "hasta N cuotas sin interés". */
   installmentsEnabled: boolean;
   installmentsMax: InstallmentCount;
+  /** % de descuento por transferencia, para mostrarlo (null o ausente = no se muestra). */
+  transferPercent?: number | null;
 };
 
 export const DEFAULT_PRICING: PricingSettings = {
@@ -129,6 +131,20 @@ export function cartTotals(
  */
 export function installmentsInterestFree(s: PricingSettings): boolean {
   return !(s.listSurchargePercent > 0);
+}
+
+/**
+ * Lo que se descuenta por pagar con transferencia: % de los productos (ya con
+ * sus ofertas o el descuento general), a centavos. Misma cuenta que
+ * create_order (20261222000002_pago_transferencia.sql), que es la que vale.
+ */
+export function transferDiscount(itemsSubtotal: number, percent: number): number {
+  return percent > 0 ? fromCents(divRound(toCents(itemsSubtotal) * BigInt(percent), BigInt(100))) : 0;
+}
+
+/** Precio (o total de productos) pagando con transferencia. */
+export function transferPrice(amount: number, percent: number): number {
+  return fromCents(toCents(amount) - toCents(transferDiscount(amount, percent)));
 }
 
 // ---------------------------------------------------------------------------

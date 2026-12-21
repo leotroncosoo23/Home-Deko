@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   activeProviders,
   availablePlans,
+  canPay,
   mpMaxInstallments,
   parseProvider,
   providerFor,
@@ -37,6 +38,28 @@ describe("ruteo por forma de pago", () => {
     const off = { ...ALL, installmentsEnabled: false };
     expect(providerFor("installments", off)).toBeNull();
     expect(availablePlans(off)).toEqual(["single"]);
+  });
+});
+
+describe("transferencia", () => {
+  const on = { ...ALL, transfer: true };
+  const NOTHING = { ...ALL, mercadopago: false, getnet: false, nave: false };
+
+  it("solo si el cliente la eligió, solo en 1 pago y solo si está prendida", () => {
+    expect(providerFor("single", on)).toBe("mercadopago");
+    expect(providerFor("single", on, "transferencia")).toBe("transferencia");
+    expect(providerFor("installments", on, "transferencia")).toBeNull();
+    expect(providerFor("single", ALL, "transferencia")).toBeNull();
+  });
+
+  it("no aparece entre los medios de «1 pago»", () => {
+    expect(providersFor("single", on)).toEqual(["mercadopago"]);
+  });
+
+  it("alcanza con la transferencia para poder vender", () => {
+    expect(canPay(NOTHING)).toBe(false);
+    expect(canPay({ ...NOTHING, transfer: true })).toBe(true);
+    expect(canPay(ALL)).toBe(true);
   });
 });
 

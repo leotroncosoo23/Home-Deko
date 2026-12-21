@@ -17,6 +17,11 @@
  *                               "Naranja X para cuotas" (solo desarrollador).
  *                               Va siempre DESPUÉS del medio principal.
  *
+ *   Transferencia            → opción APARTE en "Forma de pago" (con su % de
+ *                               descuento), no un medio más de "1 pago": por eso
+ *                               providersFor() no la lista. Se elige con
+ *                               providerFor("single", a, "transferencia").
+ *
  * Lo que no se puede cobrar no se ofrece: un plan sin ningún proveedor no
  * aparece; sin ninguna forma de pago, el checkout muestra el mensaje de
  * WhatsApp (nunca un error). Si Naranja X es el único medio de un plan, se
@@ -27,7 +32,7 @@
  * con paymentAvailability() de ./config.
  */
 
-export const PAYMENT_PROVIDERS = ["mercadopago", "getnet", "nave"] as const;
+export const PAYMENT_PROVIDERS = ["mercadopago", "getnet", "nave", "transferencia"] as const;
 export type PaymentProvider = (typeof PAYMENT_PROVIDERS)[number];
 export type PaymentPlan = "single" | "installments";
 
@@ -43,6 +48,8 @@ export type PaymentAvailability = {
   /** Interruptores del desarrollador: Naranja X para 1 pago / para cuotas. */
   naveSingle: boolean;
   naveInstallments: boolean;
+  /** Transferencia prendida (Configuración → Transferencia, solo desarrollador). */
+  transfer?: boolean;
   /** Cuotas prendidas en Configuración → Precios. */
   installmentsEnabled: boolean;
 };
@@ -84,6 +91,8 @@ export function providerFor(
   a: PaymentAvailability,
   chosen?: PaymentProvider | null,
 ): PaymentProvider | null {
+  // Transferencia: siempre en 1 pago, y solo si el cliente la eligió.
+  if (chosen === "transferencia") return plan === "single" && a.transfer ? chosen : null;
   const list = providersFor(plan, a);
   if (chosen) return list.includes(chosen) ? chosen : null;
   return list[0] ?? null;
@@ -94,7 +103,12 @@ export function availablePlans(a: PaymentAvailability): PaymentPlan[] {
   return (["single", "installments"] as const).filter((plan) => providersFor(plan, a).length > 0);
 }
 
-/** Todos los proveedores que la tienda usa hoy (para los textos legales y de ayuda). */
+/** ¿Hay alguna forma de pagar? (online o por transferencia) */
+export function canPay(a: PaymentAvailability): boolean {
+  return Boolean(a.transfer) || availablePlans(a).length > 0;
+}
+
+/** Todos los proveedores que la tienda usa hoy para cobrar ONLINE (para los textos legales y de ayuda; sin la transferencia). */
 export function activeProviders(a: PaymentAvailability): PaymentProvider[] {
   const used = new Set([...providersFor("single", a), ...providersFor("installments", a)]);
   return PAYMENT_PROVIDERS.filter((p) => used.has(p));

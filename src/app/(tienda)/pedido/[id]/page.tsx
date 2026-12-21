@@ -7,6 +7,7 @@ import { connection } from "next/server";
 import { Check, CheckCircle2, Clock, ExternalLink, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { AutoRefresh, ClearCartOnApproved, CopyCode } from "@/components/store/checkout/order-client";
 import { trackingFor, type Tracking } from "@/lib/carriers";
+import { TransferPanel } from "@/components/store/checkout/transfer-panel";
 import { PurchaseCelebration } from "@/components/store/seasonal/purchase-celebration";
 import { WhatsAppIcon } from "@/components/store/whatsapp-icon";
 import { formatPrice, titleCase } from "@/lib/format";
@@ -16,6 +17,8 @@ import { ALL_PRODUCTS_LINK, CHECKOUT_PATH } from "@/lib/store-nav";
 import { paymentCopy } from "@/lib/payments/config";
 import { parseProvider } from "@/lib/payments/routing";
 import { getStoreSettings, whatsappLink } from "@/lib/store-settings";
+import { isoToArgentinaLocal } from "@/lib/launch";
+import { discountLines, transferWhatsAppText } from "@/lib/transfer";
 import { cn } from "@/lib/utils";
 import { getGuestOrder, type GuestOrder } from "./data";
 
@@ -67,7 +70,9 @@ function viewFor(order: GuestOrder): View {
     return {
       tone: "bad",
       title: "Tu pedido fue cancelado",
-      text: "Si ya lo habías pagado, la devolución del dinero la ves en el resumen de tu tarjeta (según el medio de pago, puede demorar unos días). Cualquier duda, escribinos.",
+      text: order.transfer
+        ? "Si ya habías transferido, escribinos y lo resolvemos."
+        : "Si ya lo habías pagado, la devolución del dinero la ves en el resumen de tu tarjeta (según el medio de pago, puede demorar unos días). Cualquier duda, escribinos.",
     };
   }
 
@@ -121,6 +126,8 @@ function viewFor(order: GuestOrder): View {
         : "Recibimos tu pago. Vamos a preparar tu pedido y te avisamos cuando lo despachemos, con el código de seguimiento.",
     };
   }
+
+  if (order.transfer) return transferView(order.transfer);
 
   if (order.needs_review) {
     return {
@@ -178,6 +185,38 @@ function viewFor(order: GuestOrder): View {
   };
 }
 
+/** Pedido por transferencia que todavía no se confirmó. */
+function transferView(t: NonNullable<GuestOrder["transfer"]>): View {
+  if (t.status === "receipt") {
+    return {
+      tone: "wait",
+      title: "Recibimos tu comprobante",
+      text: "Vamos a verificar que la transferencia haya entrado y te avisamos por mail apenas esté confirmada. No hace falta que hagas nada más.",
+    };
+  }
+  if (t.late) {
+    return {
+      tone: "bad",
+      title: "Venció el tiempo para transferir",
+      text: t.canSend
+        ? "Ya no te estamos guardando los productos. Si llegaste a transferir, mandanos el comprobante igual y lo revisamos. Si no, no transfieras: hacé un pedido nuevo."
+        : "Ya no te estamos guardando los productos. Si llegaste a transferir, escribinos y lo resolvemos.",
+    };
+  }
+  if (t.status === "rejected") {
+    return {
+      tone: "bad",
+      title: "Necesitamos otro comprobante",
+      text: t.rejectReason ?? "No pudimos confirmar tu transferencia. Volvé a subir el comprobante.",
+    };
+  }
+  return {
+    tone: "wait",
+    title: "Te falta transferir",
+    text: `Hacé la transferencia y subí el comprobante acá abajo. Te guardamos los productos por ${t.reserve}.`,
+  };
+}
+
 /** ?x=1&x=2 → "1"; nada → null. */
 function firstParam(value: string | string[] | undefined): string | null {
   const v = Array.isArray(value) ? value[0] : value;
@@ -195,7 +234,12 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[i
 
   const view = viewFor(order);
   const tracking = trackingFor(order);
-  const wa = whatsappLink(settings, `Hola Home Deko, te escribo por mi pedido #${order.order_number}.`);
+  const wa = whatsappLink(
+    settings,
+    order.transfer && order.payment_status !== "approved"
+      ? transferWhatsAppText(order.order_number, Number(order.total))
+      : `Hola Home Deko, te escribo por mi pedido #${order.order_number}.`,
+  );
   const Icon = view.tone === "ok" ? CheckCircle2 : view.tone === "wait" ? Clock : XCircle;
 
   return (
@@ -206,6 +250,10 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[i
           {/* En una fecha especial, festeja la compra unos segundos. */}
           <PurchaseCelebration orderId={order.id} createdAt={order.created_at} />
         </>
+      )}
+      {/* Transferencia: el pedido ya está hecho y el stock reservado, aunque falte pagar. */}
+      {order.transfer && order.payment_status === "pending" && (
+        <ClearCartOnApproved orderId={order.id} createdAt={order.created_at} />
       )}
 
       <div className="flex flex-col items-center gap-4 text-center" role="status">
@@ -235,6 +283,19 @@ async function OrderContent({ params, searchParams }: Pick<PageProps<"/pedido/[i
           />
         )}
       </div>
+
+      {order.transfer?.canSend && order.payment_status !== "approved" && order.fulfillment_status !== "cancelled" && (
+        <TransferPanel
+          key={order.transfer.status}
+          orderId={order.id}
+          token={String(query.t)}
+          total={Number(order.total)}
+          account={order.transfer}
+          late={order.transfer.late}
+          expiresAt={order.payment_expires_at}
+          nowLocal={isoToArgentinaLocal(new Date().toISOString())}
+        />
+      )}
 
       {order.payment_status === "approved" && !order.stock_issue && order.fulfillment_status !== "cancelled" && (
         <OrderProgress order={order} />
@@ -413,12 +474,16 @@ function OrderSummary({ order }: { order: GuestOrder }) {
           <dt className="text-muted-foreground">Subtotal</dt>
           <dd className="tabular-nums">{formatPrice(Number(order.subtotal))}</dd>
         </div>
-        {Number(order.discount_total) > 0 && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{order.coupon_code ? `Cupón ${order.coupon_code}` : "Descuento"}</dt>
-            <dd className="text-brand tabular-nums">− {formatPrice(Number(order.discount_total))}</dd>
+        {discountLines({
+          total: Number(order.discount_total),
+          couponCode: order.coupon_code,
+          transfer: order.transfer,
+        }).map((d) => (
+          <div key={d.label} className="flex justify-between gap-4">
+            <dt className="text-muted-foreground">{d.label}</dt>
+            <dd className="whitespace-nowrap text-brand tabular-nums">− {formatPrice(d.amount)}</dd>
           </div>
-        )}
+        ))}
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{pickup ? "Retiro en el local" : "Envío a domicilio"}</dt>
           <dd className="tabular-nums">{pickup || Number(order.shipping_cost) === 0 ? "Gratis" : formatPrice(Number(order.shipping_cost))}</dd>

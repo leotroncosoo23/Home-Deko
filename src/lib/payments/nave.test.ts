@@ -98,7 +98,7 @@ describe("config", () => {
   });
 
   it("NAVE_PREVIEW prende los interruptores solo fuera de producción", () => {
-    const s = { installmentsEnabled: true, installmentsMpFallback: false, naveSingleEnabled: false, naveInstallmentsEnabled: false };
+    const s = { installmentsEnabled: true, installmentsMpFallback: false, naveSingleEnabled: false, naveInstallmentsEnabled: false, transferEnabled: false };
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("NAVE_PREVIEW", "single");
     expect(paymentAvailability(s)).toMatchObject({ naveSingle: true, naveInstallments: false });

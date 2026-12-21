@@ -474,6 +474,84 @@ export type Database = {
           },
         ]
       }
+      order_transfers: {
+        Row: {
+          alias: string
+          bank: string
+          cbu: string
+          created_at: string
+          discount_amount: number
+          discount_percent: number
+          holder: string
+          holder_tax_id: string
+          operation_number: string | null
+          order_id: string
+          paid_at: string | null
+          payer_name: string | null
+          receipt_at: string | null
+          receipt_hash: string | null
+          receipt_path: string | null
+          reject_reason: string | null
+          reserve_minutes: number
+          status: string
+          updated_at: string
+          visitor_key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alias?: string
+          bank?: string
+          cbu?: string
+          created_at?: string
+          discount_amount?: number
+          discount_percent: number
+          holder: string
+          holder_tax_id?: string
+          operation_number?: string | null
+          order_id: string
+          paid_at?: string | null
+          payer_name?: string | null
+          receipt_at?: string | null
+          receipt_hash?: string | null
+          receipt_path?: string | null
+          reject_reason?: string | null
+          reserve_minutes: number
+          status?: string
+          updated_at?: string
+          visitor_key?: string | null
+        }
+        Update: {
+          alias?: string
+          bank?: string
+          cbu?: string
+          created_at?: string
+          discount_amount?: number
+          discount_percent?: number
+          holder?: string
+          holder_tax_id?: string
+          operation_number?: string | null
+          order_id?: string
+          paid_at?: string | null
+          payer_name?: string | null
+          receipt_at?: string | null
+          receipt_hash?: string | null
+          receipt_path?: string | null
+          reject_reason?: string | null
+          reserve_minutes?: number
+          status?: string
+          updated_at?: string
+          visitor_key?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_transfers_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orders: {
         Row: {
           access_token_hash: string | null
@@ -1358,6 +1436,9 @@ export type Database = {
           store_address: string
           store_hours: string
           tiktok: string
+          transfer_discount_percent: number
+          transfer_enabled: boolean
+          transfer_reserve_minutes: number
           updated_at: string
           whatsapp: string
         }
@@ -1395,6 +1476,9 @@ export type Database = {
           store_address?: string
           store_hours?: string
           tiktok?: string
+          transfer_discount_percent?: number
+          transfer_enabled?: boolean
+          transfer_reserve_minutes?: number
           updated_at?: string
           whatsapp?: string
         }
@@ -1431,8 +1515,45 @@ export type Database = {
           store_address?: string
           store_hours?: string
           tiktok?: string
+          transfer_discount_percent?: number
+          transfer_enabled?: boolean
+          transfer_reserve_minutes?: number
           updated_at?: string
           whatsapp?: string
+        }
+        Relationships: []
+      }
+      transfer_account: {
+        Row: {
+          alias: string
+          bank: string
+          cbu: string
+          holder: string
+          holder_tax_id: string
+          id: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alias?: string
+          bank?: string
+          cbu?: string
+          holder: string
+          holder_tax_id?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          alias?: string
+          bank?: string
+          cbu?: string
+          holder?: string
+          holder_tax_id?: string
+          id?: boolean
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -2017,6 +2138,13 @@ export type Database = {
         Args: { p_confirmed_at: string; p_email: string }
         Returns: Database["public"]["Enums"]["user_role"]
       }
+      confirm_transfer: {
+        Args: { p_order_id: string }
+        Returns: {
+          stock_changed: boolean
+          stock_issue: boolean
+        }[]
+      }
       count_stock: {
         Args: { p_counted: number; p_note?: string; p_variant_id: string }
         Returns: Json
@@ -2079,6 +2207,18 @@ export type Database = {
         Returns: undefined
       }
       redeem_order_coupon: { Args: { p_order_id: string }; Returns: string }
+      reject_transfer: {
+        Args: { p_cancel: boolean; p_order_id: string; p_reason: string }
+        Returns: number
+      }
+      release_expired_transfers: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      release_transfer_stock: {
+        Args: { p_note: string; p_order_id: string }
+        Returns: number
+      }
       reorder_categories: { Args: { p_ids: string[] }; Returns: undefined }
       resolve_review: {
         Args: { p_mode: string; p_note?: string; p_order_id: string }
@@ -2108,6 +2248,7 @@ export type Database = {
         Args: { p_texts: string[] }
         Returns: undefined
       }
+      save_transfer_settings: { Args: { p: Json }; Returns: undefined }
       set_coupon_active: {
         Args: { p_active: boolean; p_id: string }
         Returns: undefined
@@ -2147,6 +2288,17 @@ export type Database = {
         Args: { p_delivery: string; p_items_subtotal: number }
         Returns: number
       }
+      submit_transfer_receipt: {
+        Args: {
+          p_hash: string
+          p_operation?: string
+          p_order_id: string
+          p_paid_at: string
+          p_path: string
+          p_payer_name: string
+        }
+        Returns: boolean
+      }
       track_product_view: { Args: { p_product_id: string }; Returns: undefined }
       track_visit: { Args: { p_source: string }; Returns: undefined }
     }
@@ -2175,6 +2327,9 @@ export type Database = {
         | "issue_resolved"
         | "email_sent"
         | "email_failed"
+        | "transfer_receipt"
+        | "transfer_rejected"
+        | "transfer_expired"
       payment_method:
         | "mercadopago"
         | "debito"
@@ -2348,6 +2503,9 @@ export const Constants = {
         "issue_resolved",
         "email_sent",
         "email_failed",
+        "transfer_receipt",
+        "transfer_rejected",
+        "transfer_expired",
       ],
       payment_method: [
         "mercadopago",

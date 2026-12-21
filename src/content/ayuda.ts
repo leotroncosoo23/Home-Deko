@@ -138,6 +138,11 @@ export const GUIAS: Record<GuiaId, Guia> = {
           "1. Entrá a Pedidos: arriba de todo están los avisos (si hay).\n2. En la pestaña \"Para preparar\", tildá los pedidos que vas a armar (o \"Seleccionar todos\"). Los más viejos aparecen primero.\n3. Tocá \"Lista de preparación\" e imprimila: arriba dice todo lo que hay que juntar del depósito, sumado; abajo, pedido por pedido, para armar cada caja. Tildá con birome a medida que juntás.\n4. Tocá \"Imprimir rótulos\": salen 4 por hoja A4, con los datos del cliente y los de Home Deko como remitente. Recortá por las líneas punteadas y pegá cada uno en su paquete.\n5. Tocá \"Marcar como Preparando\": así queda claro que ya se están armando.\n6. Cuando despaches cada paquete, entrá al pedido, elegí la empresa (Correo Argentino, Andreani, OCA u Otra), escribí el código de seguimiento del comprobante y tocá \"Marcar como enviado\". Al cliente le llega un mail con el seguimiento.\n7. Si querés, tocá \"Avisar por WhatsApp\": se abre el chat con el mensaje ya escrito.\n8. Cuando el cliente lo recibe, entrá al pedido y tocá \"Marcar como entregado\".",
       },
       {
+        titulo: "Pagos por transferencia (prioridad)",
+        texto:
+          "Si la tienda acepta transferencias, el cliente hace el pedido, transfiere y sube el comprobante con el nombre del titular de la cuenta, la fecha y la hora. En ese momento les llega un mail que empieza con PRIORIDAD, y aparece un aviso rojo en el Inicio y en Pedidos.\n1. Entrá a la pestaña \"Transferencias por confirmar\" y abrí el pedido: ahí están el monto, a nombre de quién está, la fecha, la hora y el comprobante.\n2. Abrí la cuenta del banco y buscá esa plata. El comprobante solo no alcanza: se puede falsificar.\n3. Si entró, tocá \"Confirmar que entró la plata\": el pedido pasa a \"Para preparar\" y al cliente le llega el mail de confirmación.\n4. Si no la encontrás, tocá \"Pedir otro comprobante\" y escribí qué pasó (lo lee el cliente), o \"Cancelar pedido\".\nMientras tanto, el stock queda reservado. Si el cliente no manda el comprobante a tiempo, la reserva vence y el stock vuelve solo. Si el mismo comprobante o número de operación ya se usó en otro pedido, el panel lo avisa en rojo.",
+      },
+      {
         titulo: "Pedidos para retirar en el local",
         texto:
           "Se preparan igual (lista de preparación y \"Preparando\"), pero no llevan rótulo. Cuando el paquete está armado, entrá al pedido y tocá \"Listo para retirar\": al cliente le llega un mail con la dirección y los horarios. Cuando pasa a buscarlo, tocá \"Marcar como retirado\".",
@@ -145,7 +150,7 @@ export const GUIAS: Record<GuiaId, Guia> = {
       {
         titulo: "Las pestañas",
         texto:
-          "\"Para preparar\": pagados, todavía sin armar. \"Preparando\": se están armando. \"Enviados\": en camino. \"Para retirar\": listos, esperando al cliente en el local. \"Entregados y retirados\": terminados. \"Todos\": todo junto, también los cancelados; con \"Ver también los que no se pagaron\" suma los intentos que quedaron sin pagar (alguien que llegó a la página de pago y no terminó), que no descuentan stock ni requieren nada. Podés buscar por número de pedido, nombre o email, y filtrar solo envíos o solo retiros.",
+          "\"Transferencias por confirmar\" y \"Esperando transferencia\" aparecen solo cuando hay alguna. \"Para preparar\": pagados, todavía sin armar. \"Preparando\": se están armando. \"Enviados\": en camino. \"Para retirar\": listos, esperando al cliente en el local. \"Entregados y retirados\": terminados. \"Todos\": todo junto, también los cancelados; con \"Ver también los que no se pagaron\" suma los intentos que quedaron sin pagar (alguien que llegó a la página de pago y no terminó), que no descuentan stock ni requieren nada. Podés buscar por número de pedido, nombre o email, y filtrar solo envíos o solo retiros.",
       },
       {
         titulo: "El detalle del pedido",
@@ -665,6 +670,16 @@ export const PREGUNTAS_FRECUENTES: { pregunta: string; respuesta: string }[] = [
     pregunta: "¿Por qué algunos pedidos se pagan con Mercado Pago, otros con Getnet y otros con Naranja X?",
     respuesta:
       "Depende de cómo elige pagar el cliente: en 1 pago (precio contado) paga en Mercado Pago, que solo le deja pagar en una cuota; en cuotas (precio de lista) paga en Getnet. Si Naranja X está activada, el cliente también puede elegirla (\"¿Con qué pagás?\" en el checkout). Cada pedido dice su medio de pago: si tenés que devolver dinero, hacelo desde ese medio (Naranja X: desde el panel de Nave).",
+  },
+  {
+    pregunta: "Un cliente dice que transfirió, pero el pedido no está confirmado. ¿Qué hago?",
+    respuesta:
+      "Las transferencias se confirman a mano. Buscá la plata en la cuenta con el monto y el nombre que figuran en el pedido. Si entró, abrí el pedido y tocá \"Confirmar que entró la plata\", aunque el cliente no haya subido el comprobante o se le haya vencido el tiempo.",
+  },
+  {
+    pregunta: "¿Quién cambia el descuento por transferencia o los datos de la cuenta?",
+    respuesta:
+      "Solo Leo, desde su panel. El descuento se aplica sobre los productos y se suma a todo: a las ofertas, al descuento general y a los cupones (primero el cupón, después el % sobre lo que queda). No se aplica sobre el envío.",
   },
   {
     pregunta: "¿Cómo veo la tienda como la ve un cliente?",

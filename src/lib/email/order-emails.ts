@@ -1,5 +1,6 @@
 import "server-only";
 import { trackingFor } from "@/lib/carriers";
+import { formatArgentinaDateTime } from "@/lib/dates";
 import { formatPrice, titleCase } from "@/lib/format";
 import { installmentValue } from "@/lib/pricing";
 import { customerOrderUrl } from "@/lib/order-token";
@@ -7,6 +8,7 @@ import { siteUrl } from "@/lib/site-url";
 import { getStoreSettings, ownersEmail, whatsappLink, type StoreSettings } from "@/lib/store-settings";
 import { publicImageUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { reserveText } from "@/lib/transfer";
 import { sendEmail, type EmailMessage } from "./send";
 import {
   newOrderOwnersEmail,
@@ -14,6 +16,11 @@ import {
   readyForPickupEmail,
   reviewOwnersEmail,
   shippedEmail,
+  transferCancelledEmail,
+  transferOwnersEmail,
+  transferPendingEmail,
+  transferReceivedEmail,
+  transferRejectedEmail,
   type EmailLinks,
   type EmailOrder,
   type RenderedEmail,
@@ -25,6 +32,12 @@ import {
  *   "review"   → a los dueños "Pedido para revisar"
  *   "shipped"  → al cliente "Enviado" (con el seguimiento)
  *   "ready"    → al cliente "Listo para retirar"
+ * Transferencia:
+ *   "transfer_created"   → al cliente los datos de la cuenta
+ *   "transfer_receipt"   → a los dueños "PRIORIDAD: confirmá…" + al cliente "Recibimos tu comprobante"
+ *   "transfer_rejected"  → al cliente "Necesitamos otro comprobante"
+ *   "transfer_cancelled" → al cliente "Cancelamos tu pedido"
+ *   (al confirmarla va "approved", como cualquier pago)
  *
  * Se llama con after() (después de responder), así un mail lento nunca
  * demora el webhook ni un botón del panel. NUNCA tira error: cualquier
@@ -32,12 +45,20 @@ import {
  *
  * Lee con la clave secreta: corre sin la sesión del usuario (webhook).
  */
-export type OrderEmailEvent = "approved" | "review" | "shipped" | "ready";
+export type OrderEmailEvent =
+  | "approved"
+  | "review"
+  | "shipped"
+  | "ready"
+  | "transfer_created"
+  | "transfer_receipt"
+  | "transfer_rejected"
+  | "transfer_cancelled";
 
 export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): Promise<void> {
   try {
     const supabase = createAdminClient();
-    const [{ data: row }, { data: items }, settings] = await Promise.all([
+    const [{ data: row }, { data: items }, { data: transfer }, settings] = await Promise.all([
       supabase
         .from("orders")
         .select(
@@ -50,6 +71,13 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
         .select("product_name, variant_label, quantity, line_total, image_path")
         .eq("order_id", orderId)
         .order("product_name"),
+      supabase
+        .from("order_transfers")
+        .select(
+          "holder, holder_tax_id, bank, alias, cbu, discount_percent, discount_amount, reserve_minutes, payer_name, paid_at, receipt_at, operation_number, reject_reason",
+        )
+        .eq("order_id", orderId)
+        .maybeSingle(),
       getStoreSettings(),
     ]);
     if (!row) {
@@ -91,7 +119,24 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
           ? // Sin "sin interés": con recargo, el total en cuotas es más alto que en 1 pago
             // (y el mail no sabe el recargo del momento de la compra).
             `${row.installments} cuotas de ${formatPrice(installmentValue(Number(row.total), row.installments))}`
-          : "1 pago",
+          : transfer
+            ? "Transferencia"
+            : "1 pago",
+      transfer: transfer && {
+        holder: transfer.holder,
+        taxId: transfer.holder_tax_id,
+        bank: transfer.bank,
+        alias: transfer.alias,
+        cbu: transfer.cbu,
+        percent: transfer.discount_percent,
+        amount: Number(transfer.discount_amount),
+        reserve: reserveText(transfer.reserve_minutes),
+        payerName: transfer.payer_name,
+        paidAt: transfer.paid_at && formatArgentinaDateTime(transfer.paid_at),
+        receiptAt: transfer.receipt_at && formatArgentinaDateTime(transfer.receipt_at),
+        operation: transfer.operation_number,
+        rejectReason: transfer.reject_reason,
+      },
       stockIssue: row.stock_issue,
       reviewReason: row.review_reason,
       tracking: trackingFor(row),
@@ -116,7 +161,7 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
         idempotencyKey: `pedido-${orderId}-${key}`,
       });
 
-    const toOwners = async (label: string, mail: RenderedEmail, key: string) => {
+    const toOwners = async (label: string, mail: RenderedEmail, key: string, priority = false) => {
       if (!owners) {
         console.warn(`[email] sin email del negocio en Configuración: no se avisó el pedido #${order.number}.`);
         await logEvent(orderId, false, `Aviso a los dueños no enviado (${label}): falta el email del negocio en Configuración.`);
@@ -125,11 +170,32 @@ export async function sendOrderEmails(orderId: string, event: OrderEmailEvent): 
       await deliver(orderId, `Aviso a los dueños: ${label}`, {
         to: owners,
         ...mail,
+        priority,
         idempotencyKey: `pedido-${orderId}-${key}`,
       });
     };
 
+    // Los avisos de transferencia solo tienen sentido si el pedido es por transferencia.
+    if (event.startsWith("transfer_") && !order.transfer) return;
+    // Un segundo comprobante manda mails nuevos; un reintento del mismo, no.
+    const receiptKey = transfer?.receipt_at ? Date.parse(transfer.receipt_at) : "";
+
     switch (event) {
+      case "transfer_created":
+        await toCustomer("Datos para transferir", transferPendingEmail(order, links), "transferencia");
+        break;
+      case "transfer_receipt":
+        await Promise.all([
+          toOwners("PRIORIDAD, confirmar transferencia", transferOwnersEmail(order, links), `comprobante-duenos-${receiptKey}`, true),
+          toCustomer("Recibimos tu comprobante", transferReceivedEmail(order, links), `comprobante-${receiptKey}`),
+        ]);
+        break;
+      case "transfer_rejected":
+        await toCustomer("Necesitamos otro comprobante", transferRejectedEmail(order, links), `otro-comprobante-${receiptKey}`);
+        break;
+      case "transfer_cancelled":
+        await toCustomer("Pedido cancelado", transferCancelledEmail(order, links), "transferencia-cancelada");
+        break;
       case "approved":
         await Promise.all([
           toCustomer("Pago confirmado", paymentConfirmedEmail(order, links), "pago"),
